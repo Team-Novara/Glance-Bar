@@ -54,6 +54,8 @@ cargo clippy --manifest-path src-tauri/Cargo.toml -- -W clippy::all
 
 Before freezing a release candidate, run `node scripts/release-precheck.mjs` on a clean checkout and record its commit and result. The freeze procedure lists all 12 checks and the evidence needed for the candidate. [Candidate freeze procedure](docs/release/CANDIDATE_FREEZE.md)
 
+When a macOS PR job ends before its first step, inspect the allocation annotation. Retrying failed jobs preserves the completed checks and moves the macOS Rust and public-media jobs to the macOS 26 Apple Silicon pool. Record the image that produced the result. A test failure on macOS 15 still needs verification on that image. [CI workflow](.github/workflows/ci.yml)
+
 For Linux and macOS package changes, exercise the downloaded artifact on the target OS and record its commit and checksum. Distinguish checks run on a hosted desktop from the physical configurations still awaiting verification. Keep the standard Linux and opt-in MPRIS package results separate. [Native package checks](https://github.com/Team-Novara/Glance-Bar/blob/cf95fa3ed539cc331445c4fb074502df6be12992/docs/qa/UNIX_PACKAGE_VALIDATION.md)
 
 ## Resuming CXWorkflow development
