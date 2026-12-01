@@ -1,0 +1,25 @@
+name: Verify the macOS native window level
+
+on:
+  push:
+    branches: ["mac-level-proof/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  level:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 68f537a7b08e55092220fee83ffd31fab8e2cba1
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Observe native overlay menu, Settings and saved preferences
+        run: |
+          test "$(git rev-parse HEAD)" = 68f537a7b08e55092220fee83ffd31fab8e2cba1
+          cargo run --locked --manifest-path src-tauri/Cargo.toml --features macos-window-check --example macos_window_level
