@@ -1,8 +1,40 @@
 # Glance Bar Unified Plan
 
-> Active product and execution plan. Updated against the repository on 2026-10-25.
+## Active execution plan — 2026-12-01
 
-The dated delivery plan currently in force is [2026-09-05_WINDOWS_MVP_30_DAY_EXECUTION_PLAN.md](2026-09-05_WINDOWS_MVP_30_DAY_EXECUTION_PLAN.md). It converts the priorities below into daily work, PR boundaries, evidence gates, and a 30-day Windows MVP release decision.
+Starting from `3af75ae`, **open the first PR to stop simulated update events in production**. The first deliverable is a Windows candidate installer for the available self-test machine.
+
+Allow two weeks for fixes and packaging and a third for Windows self-testing, assuming one developer also runs QA. Start recruiting three testers in week 1. Linux desktop and Mac access still need to be arranged. The September plan supplies the Windows scenarios and release criteria. [Windows MVP validation reference](2026-09-05_WINDOWS_MVP_30_DAY_EXECUTION_PLAN.md)
+
+### Weeks 1–2 · Desktop fixes
+
+At the baseline, a native-format download reached the bus while the desktop kept showing the resident card. Selecting media in Settings also left the resident card visible. A separate probe observed 30 simulated update events in one minute. Start each fix with a regression test. Merge PR 1 before PR 2 because forwarding the full task list also makes update tasks eligible for display.
+
+| PR | Change | Acceptance check |
+| --- | --- | --- |
+| 1 · Production events | Keep the update provider registered as unsupported and run its simulation only in `/showcase`. Return `success: false` from the unimplemented install-update and dismiss-notification commands. | Advance the production providers' clock one hour and count zero update events. Verify the showcase update journey and check that unsuccessful actions produce accurate feedback. |
+| 2 · Download card | Pass the complete active bus snapshot, including `tasks`, to aggregation. Schedule cleanup at the nearest event expiry and cancel the timer on teardown. | Publish a native-format download and assert the card rendered on `/desktop`. Two simultaneous downloads show a count and indeterminate progress. An unconfirmed end shows the neutral message and clears after 8 seconds even when the bus receives no further events. |
+| 3 · Manual selection | Treat `preferredUntil` as an absolute deadline in both scheduler paths. Render the actual decision, remove the synthetic deadline, and move subscriber notifications out of React render. | Select media in Settings and assert the visible card immediately and at 19.999 seconds. At 20 seconds automatic priority resumes. Repeat with a second selection, an incoming download, a media session ending and a remount. |
+| 4 · Clipboard privacy | Detect changes and suppress repeats in native code. Send only `{ copiedAt }` on `clipboard-changed`. Update both locales and remove the preview, link action and unused raw-text read command. | Start with existing clipboard text, then copy test text and a URL. Only a new observation shows “Copied”, once, for 5 seconds. Verify that the event payload, diagnostics and UI contain none of the copied content. |
+
+### End of week 2 through week 3 · Windows candidate
+
+1. **Build the installer.** Run the 12 release checks on a clean commit and freeze that commit with the candidate tag. Build the Windows installer from it. Record the tag, commit, artifact name and SHA-256 alongside the install instructions. [Candidate freeze procedure](../release/CANDIDATE_FREEZE.md)
+2. **Verify the installed app.** Exercise Chrome, Edge and Firefox downloads, concurrent downloads and startup mid-download. Use two media players to test session changes and controls. Check focus activation, completion and observation-only behavior. Record Windows version, expected and observed results for each scenario. [MVP scenario matrix](../product/MVP_SCENARIO_MATRIX.md)
+3. **Use it for a workday.** Check tray recall after closing the window and restarting Explorer, autostart after reboot, fullscreen avoidance, position after restart, DPI and monitor changes, and uninstall. Record unavailable configurations. Run the installed candidate for six hours, recording CPU and memory at the start, midpoint and end, plus unexpected card transitions or recovery failures. [Windows shell checklist](../qa/WINDOWS_SHELL_VERIFICATION.md)
+4. **Decide on limited release.** Collect one guided and one normal-work session from each of at least three testers. Record `EXTEND` for missing evidence and `NO-GO` for blockers such as an open P0. Each P0/P1 fix gets a regression test, a repeat of the affected scenario and a two-hour soak. Record `GO` only when all release criteria are met for the same candidate. [Tester checklist](../release/TESTER_CHECKLIST.md) · [Release decision](../release/RELEASE_DECISION_TEMPLATE.md)
+
+### After Windows self-testing · Linux, then macOS
+
+Linux preparation can start while Windows tester recruitment continues. The estimates below start when a target machine is available. Record the environment, observed behavior and fallback for each capability before enabling it. [Platform capability matrix](PLATFORM_CAPABILITY_MATRIX.md) · [Platform verification checklists](STAGE6_CROSS_PLATFORM_DESIGN.md)
+
+| Milestone | Deliverable | Hardware acceptance |
+| --- | --- | --- |
+| Linux L1 · 1 week | Install the `.deb`, verify the desktop shell and wire up ongoing read-only MPRIS media updates. | Check tray recall, preferences and uninstall. Use two players to verify session selection, track changes, exit and recovery on the packaged desktop. |
+| Linux L2 · 1–2 weeks | Validate X11 window policy and GNOME/KDE focus observation separately. Align frontend capability reporting with validated native support. | Check X11 stacking and fullscreen avoidance, record the native Wayland fallback, and test each desktop's do-not-disturb toggle and unavailable service. Enable each capability with its evidence. |
+| macOS M1 · 1 week | Verify install, tray recall and settings persistence. Test whether the public media API can observe sessions owned by other apps. | Switch between two players and close each. Enable read-only media after reliable refresh and exit behavior are demonstrated. If observation fails, ship the validated shell with media reported as unavailable. Global focus remains unsupported. |
+
+For subsequent Linux and macOS download work, validate the downloads directory, temporary-file conventions and permissions on each target before reusing the Windows observation contract.
 
 ## Product direction
 
@@ -15,16 +47,16 @@ Glance Bar is a compact, privacy-safe desktop status hub. It selects one clear s
 - Provider registry contains 9 real providers and 4 mock providers; the production desktop composition explicitly starts real providers only, while mocks remain showcase fixtures.
 - Scheduler: pure policy in `src/state/desktopStatusScheduler.ts` and stateful service in `src/runtime/scheduler/schedulerService.ts`.
 - Native shell: commands are split under `src-tauri/src/commands/`; `lib.rs` is application assembly.
-- Verification snapshot: 59 Vitest files and 1015 tests pass, including the Showcase interaction journey and production build; Rust unit tests are 97 (CI runs them since #41). Run the quality commands rather than relying on this count.
+- At `3af75ae`, all 1,015 Vitest tests across 59 files passed, along with typecheck, lint, format check and the frontend production build. The October checkpoints below record earlier Rust and release-precheck results.
 
-## Closeout checkpoint — 2026-09-05
+## Historical closeout checkpoint — 2026-09-05
 
 - The Download Provider truthfulness work, runtime lifecycle hardening, privacy-safe diagnostics, tray preference fixes, and production-composition QA are merged on `main` through PRs #32–#39.
 - PR #39 adds an executable guard that the `/desktop` path uses `{ realProviders: true, mockProviders: false }` and that Showcase fixtures do not cross the route boundary.
 - Local `npm run qa`, typecheck, and lint are green; the post-merge `main` CI run is green across Node 20/22, Vite build, TypeScript, ESLint, and Rust on Ubuntu, macOS, and Windows.
-- Development is paused at this checkpoint. Physical Windows packaging/install, tray recovery, autostart, restart, DPI/multi-monitor, uninstall, workday soak, and three-tester evidence remain open before a limited-release decision.
+- Development paused at this checkpoint with Windows packaging, shell verification, the workday soak and tester evidence still outstanding.
 
-## Development checkpoint — 2026-10-24 (post-window autonomous wave)
+## Historical development checkpoint — 2026-10-24 and subsequent patrols
 
 The 2026-09-05 evidence window lapsed with the hardware-dependent items still open, so development resumed on the code-and-documentation tracks that do not require physical Windows evidence. Merged on `main` through PRs #41–#46 at `27dc8f0`:
 
@@ -137,6 +169,8 @@ Verification snapshot at `407d8be`: all gates green; Vitest 59 files / 1015 test
 - Wave 37 patrol (no new PRs): `main` at `1bb8598` in sync with origin — **RELEASE-PRECHECK PASSED (12/12 gates)**, seventeenth consecutive routine pass.
 - Wave 38 patrol (no new PRs): `main` at `06f90ae` in sync with origin — **RELEASE-PRECHECK PASSED (12/12 gates)**, eighteenth consecutive routine pass.
 - Wave 39 patrol (no new PRs): `main` at `93e7bc4` in sync with origin — **RELEASE-PRECHECK PASSED (12/12 gates)**, nineteenth consecutive routine pass.
+
+## Product priorities
 
 ### P0: preserve reliable product behavior
 
