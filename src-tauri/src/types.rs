@@ -159,10 +159,18 @@ pub struct SystemPerformanceCache {
     pub network_sample: Option<NetworkSample>,
 }
 
+/// Transient compact geometry. Settings changes never write this to preferences.
+#[derive(Clone)]
+pub(crate) struct CompactStatusWindow {
+    pub position: Option<StatusWindowPosition>,
+    pub size: tauri::LogicalSize<f64>,
+}
+
 pub struct DesktopProductState<R: tauri::Runtime> {
     pub preferences: DesktopStatusPreferences,
     pub menu_items: Option<StatusCenterMenuItems<R>>,
     pub perf_cache: SystemPerformanceCache,
+    pub(crate) compact_window: Option<CompactStatusWindow>,
 }
 
 impl<R: tauri::Runtime> Default for DesktopProductState<R> {
@@ -171,6 +179,7 @@ impl<R: tauri::Runtime> Default for DesktopProductState<R> {
             preferences: DesktopStatusPreferences::default(),
             menu_items: None,
             perf_cache: SystemPerformanceCache::default(),
+            compact_window: None,
         }
     }
 }

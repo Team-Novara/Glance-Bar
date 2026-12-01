@@ -21,7 +21,7 @@ import {
   Terminal,
   type LucideIcon,
 } from "lucide-react";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import type {
@@ -85,7 +85,7 @@ function Win11Toggle({
       role="switch"
       aria-checked={checked}
       aria-label={label}
-      className={`win11-toggle${checked ? "is-on" : ""}`}
+      className={`win11-toggle ${checked ? "is-on" : ""}`}
       onClick={onChange}
     >
       <span className="win11-toggle-thumb" />
@@ -120,6 +120,11 @@ export function SettingsPanel({
     [i18nInstance.language, t],
   );
 
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeButton.current?.focus({ preventScroll: true });
+  }, []);
+
   return (
     <aside className="win11-settings-panel" role="dialog" aria-label={settingsCopy.panel.ariaLabel}>
       {/* ── Header ── */}
@@ -130,6 +135,7 @@ export function SettingsPanel({
         </div>
         <button
           type="button"
+          ref={closeButton}
           className="win11-settings-close"
           onClick={onClose}
           aria-label={settingsCopy.panel.closeLabel}
@@ -207,7 +213,8 @@ export function SettingsPanel({
                 <button
                   key={descriptor.kind}
                   type="button"
-                  className={`win11-template-card${isActive ? "is-active" : ""}`}
+                  className={`win11-template-card ${isActive ? "is-active" : ""}`}
+                  aria-pressed={isActive}
                   onClick={() => onKindSelect(descriptor.kind)}
                 >
                   <span className="win11-template-icon-tile">
@@ -331,7 +338,7 @@ function SettingRow({
   isLast?: boolean;
 }) {
   return (
-    <div className={`win11-setting-row${isLast ? "is-last" : ""}`}>
+    <div className={`win11-setting-row ${isLast ? "is-last" : ""}`}>
       <span className="win11-setting-icon">
         <Icon size={15} strokeWidth={1.8} />
       </span>

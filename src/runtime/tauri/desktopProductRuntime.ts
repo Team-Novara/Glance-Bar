@@ -79,6 +79,35 @@ export async function listenStatusCenterSettings(
   });
 }
 
+/** Listen on the same main webview label used by Rust's emit_to. */
+export async function listenStatusCenterSettingsVisibility(
+  handler: (open: boolean) => void,
+): Promise<UnlistenFn> {
+  const target = { target: "main" };
+  const offOpen = await listen(
+    "status-center://open-settings",
+    ({ payload }) => {
+      if (
+        isRecord(payload) &&
+        (payload.source === "tray" || payload.source === "menu" || payload.source === "invoke")
+      ) {
+        handler(true);
+      }
+    },
+    target,
+  );
+  try {
+    const offClose = await listen("status-center://settings-closed", () => handler(false), target);
+    return () => {
+      offOpen();
+      offClose();
+    };
+  } catch (error) {
+    offOpen();
+    throw error;
+  }
+}
+
 function isStatusCenterMenuAction(value: unknown): value is StatusCenterMenuAction {
   return (
     value === "refresh-data" ||
