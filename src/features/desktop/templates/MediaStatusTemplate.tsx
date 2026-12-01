@@ -81,10 +81,10 @@ export function MediaStatusTemplate({ state }: MediaStatusTemplateProps) {
               {t("media.unavailable.badge")}
             </span>
           ) : (
-            <span className="product-status-media-meta">
+            <p className="product-status-media-meta">
               {isPlaying ? <MediaVisualizer /> : null}
               <span className="product-status-media-artist">{state.artist}</span>
-            </span>
+            </p>
           )
         }
       >
