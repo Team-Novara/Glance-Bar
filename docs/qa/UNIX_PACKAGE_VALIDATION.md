@@ -11,6 +11,12 @@ Download the `package-<target>-<commit>-attempt<N>` artifact from the run. Extra
 
 The `smoke-<target>-<commit>-attempt<N>` artifact contains the installer and window observations. On macOS, the observer also clicks the menu-bar icon when the runner already grants event-posting access and exposes a unique status item owned by the application. The log records whether this click ran. The Finder reopen check runs independently. Physical desktop verification still covers unobserved tray actions, actual login after reboot, saved preferences, display changes and platform-specific providers. [Platform checklist](../plans/STAGE6_CROSS_PLATFORM_DESIGN.md)
 
+## Apple Silicon Downloads validation build
+
+Run **Actions → Installed macOS download-card validation → Run workflow**, or push a revision to a branch under `mac-download-preview/`. The workflow packages the production frontend with the `macos-downloads-validation` Cargo feature, downloads the artifact by ID, checks the commit and SHA-256, then launches the installed app through Launch Services. The unnotarized ZIP contains an ad hoc signed arm64 app. [Workflow](../../.github/workflows/macos-download-package.yml)
+
+The disposable desktop's Chrome and Firefox each download two files from a loopback server. For each browser, the check requires the installed window to show Resident, Downloading, 2 downloads, Downloading, Download ended and Resident, then repeats one transfer to verify recovery. It reads the app's accessibility tree or recognizes text in that app's compact window when the account already permits it. The run fails if it cannot verify the visible card. The workflow records the observation method, sanitizes the transcript and removes its test installation. A user desktop is still required to verify the privacy prompt, denial and re-grant. [Browser procedure](TEST_STRATEGY.md#macos-download-observation)
+
 ## Linux MPRIS validation build
 
 The additional `package-x86_64-unknown-linux-gnu-mpris-validation-<commit>-attempt<N>` artifact contains a .deb with an `mpris-validation` package version and a `feature.txt` manifest. This build opts into the Cargo feature `linux-mpris-validation`. The standard Linux artifact uses the default feature set. Install one flavor at a time on a test machine, since both own the same Debian package name and desktop entry.
