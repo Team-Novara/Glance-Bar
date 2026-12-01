@@ -1,15 +1,15 @@
-name: Post-RC Windows per-action media proof
+name: Post-RC Windows media request queue proof
 
 on:
   push:
-    branches: ["validation/windows-media/actions-proof"]
+    branches: ["validation/windows-media/queue-proof"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 env:
-  PRODUCT_COMMIT: 0876235795bcd9f38a9459be82833b33d100a6c7
+  PRODUCT_COMMIT: f3342258959b057cd7a59b652c100f8925479d07
 
 jobs:
   media:
@@ -47,6 +47,9 @@ jobs:
           $executable = $test[0].executable
           $testNames = & $executable --list
           if (!($testNames -contains 'commands::media::tests::refuses_unsupported_skips_in_the_live_chrome_fixture: test')) { throw 'Required native command verification is absent.' }
+          if (@($testNames | Where-Object { $_ -match '^media::request_queue::tests::.*: test$' }).Count -ne 2) { throw 'Both queue regressions are required.' }
+          & $executable 'media::request_queue::tests' --test-threads=1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           "LIVE_COMMAND_TEST=$executable" | Out-File -FilePath $env:GITHUB_ENV -Append
       - name: Build the independent GSMTC and UI Automation observer
         shell: pwsh
@@ -70,7 +73,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: post-rc-windows-media-actions-${{ github.run_attempt }}
+          name: post-rc-windows-media-queue-${{ github.run_attempt }}
           path: |
             output/windows-installer-smoke.txt
             output/windows-media-*.txt
