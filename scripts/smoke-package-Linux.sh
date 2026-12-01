@@ -66,10 +66,17 @@ if [[ -e "$executable" || -e "$desktop" ]] || dpkg-query -W -f='${db:Status-Stat
   exit 1
 fi
 
+if [[ ${DESKTOP_PREVIEW:-0} == 1 ]]; then
+  source "$(dirname "$0")/remove-linux-test-state.sh"
+fi
 state=$(mktemp -d)
 cleanup() {
   sudo apt-get purge -y "$name" >/dev/null
-  rm -rf "$state"
+  if [[ ${DESKTOP_PREVIEW:-0} == 1 ]]; then
+    remove_linux_test_state "$state" "$state/runtime"
+  else
+    rm -rf "$state"
+  fi
 }
 trap cleanup EXIT
 sudo apt-get install -y "$package"
@@ -114,4 +121,6 @@ fi
 cleanup
 trap - EXIT
 [[ ! -e "$executable" && ! -e "$desktop" ]]
-echo "Package purged. Installed executable removed."
+remaining=$(dpkg-query -W -f='${db:Status-Status}' "$name" 2>/dev/null || true)
+[[ -z "$remaining" || "$remaining" == not-installed ]]
+echo "APT purged the package. The dpkg record, installed executable and desktop launcher are gone."
