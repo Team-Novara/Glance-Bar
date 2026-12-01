@@ -14,12 +14,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 68f537a7b08e55092220fee83ffd31fab8e2cba1
+          ref: be0db8dc46342af6644beebaa746864f9e44754a
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
       - name: Observe native overlay menu, Settings and saved preferences
         run: |
-          test "$(git rev-parse HEAD)" = 68f537a7b08e55092220fee83ffd31fab8e2cba1
+          test "$(git rev-parse HEAD)" = be0db8dc46342af6644beebaa746864f9e44754a
           cargo run --locked --manifest-path src-tauri/Cargo.toml --features macos-window-check --example macos_window_level
