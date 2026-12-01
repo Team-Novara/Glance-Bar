@@ -228,11 +228,21 @@ pub struct GuestProviderCapabilitiesPayload {
     pub providers: Vec<GuestProviderCapability>,
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Serialize)]
+pub struct MediaSupportedActions {
+    pub play: bool,
+    pub pause: bool,
+    pub previous: bool,
+    pub next: bool,
+}
+
 #[derive(Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaSessionStatus {
     pub available: bool,
     pub controllable: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub supported_actions: Option<MediaSupportedActions>,
     pub playback_status: &'static str,
     pub progress: u8,
     pub position_ms: Option<u64>,

@@ -95,6 +95,7 @@ pub fn start_mta_media_thread(
             let mut last_available = false;
             let mut last_playback_status = String::new();
             let mut last_progress: u8 = 255;
+            let mut last_supported_actions = None;
             let mut last_title = String::new();
             let mut last_artist = String::new();
             let mut last_refresh_at: u64 = 0;
@@ -124,6 +125,7 @@ pub fn start_mta_media_thread(
                 let changed = status.available != last_available
                     || status.playback_status != last_playback_status
                     || status.progress.abs_diff(last_progress) > 1
+                    || status.supported_actions != last_supported_actions
                     || status.title != last_title
                     || status.artist != last_artist;
 
@@ -131,6 +133,7 @@ pub fn start_mta_media_thread(
                     last_available = status.available;
                     last_playback_status = status.playback_status.to_string();
                     last_progress = status.progress;
+                    last_supported_actions = status.supported_actions;
                     last_title = status.title.clone();
                     last_artist = status.artist.clone();
                     let _ = app_handle.emit(MEDIA_SESSION_EVENT, &status);
