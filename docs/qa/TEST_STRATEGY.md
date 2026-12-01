@@ -53,3 +53,16 @@ Set `GLANCE_CHROMIUM` to use a system Chromium. The Firefox fixture uses the ins
 The Linux observer scans regular Chromium `.crdownload` and Firefox `.part` markers in the configured directory once per second. It ignores symlinks and directories, caps the count at 1,000, and reports a read error if it cannot finish within 10,000 entries. Removing a marker can mean success, cancellation or failure. Disappearance of the last marker produces `ended_unknown` with indeterminate progress. The IPC payload contains only status, count, progress, accuracy, controllability, diagnostic code and check time.
 
 Chromium 156.0.8078.79 on Debian 13 exercised the native reader. A production frontend in a locally built Tauri app under X11/WebKit showed Resident, Downloading, 2 downloads, Downloading, Download ended and Resident. It also showed Download unavailable when the test directory was removed and recovered after recreation. Hosted Firefox 160.0.1 on Ubuntu produced two natural `.part` files, then one, then zero as the two transfers completed. The Firefox fixture checks the same production reader and bounded IPC projection as Chromium. Packaged desktop coverage remains pending. [Firefox marker observation](https://github.com/Team-Novara/Glance-Bar/actions/runs/46682172672/job/142766232633)
+
+## macOS download observation
+
+Run the macOS browser download workflow on its disposable account. It selects the real Downloads location twice through Foundation. The production reader uses `NSSearchPathForDirectoriesInDomains` with the Downloads directory and user domain, and the browser fixture uses `FileManager`. Each browser writes UUID-scoped files. The test leaves unrelated files and system privacy settings alone.
+
+The feature `macos-downloads-validation` enables read-only counting of regular Chrome `.crdownload` and Firefox `.part` files. A separate unit test removes and restores POSIX read permission on a test-owned directory. The same public diagnostic code covers access denied and operation not permitted. An actual macOS privacy prompt, denial and later re-grant require operator verification on a packaged app.
+
+A developer using a disposable Mac account can set `GLANCE_DISPOSABLE_MAC_ACCOUNT=1`, `GLANCE_CHROMIUM` and `GLANCE_FIREFOX` to the installed browser executables and run the following commands after `npm ci`.
+
+```sh
+node scripts/test-browser-downloads.mjs
+node scripts/test-browser-downloads.mjs --firefox
+```
