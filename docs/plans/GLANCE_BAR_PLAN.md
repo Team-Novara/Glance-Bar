@@ -35,7 +35,7 @@ Linux preparation can start while Windows tester recruitment continues. The esti
 | Linux L2 · 1–2 weeks | Validate X11 window policy and GNOME/KDE focus observation separately. Align frontend capability reporting with validated native support. | Check X11 stacking and fullscreen avoidance, record the native Wayland fallback, and test each desktop's do-not-disturb toggle and unavailable service. Enable each capability with its evidence. |
 | macOS M1 · 1 week | Verify install, tray recall and settings persistence. Test whether the public media API can observe sessions owned by other apps. | Switch between two players and close each. Enable read-only media after reliable refresh and exit behavior are demonstrated. If observation fails, ship the validated shell with media reported as unavailable. Global focus remains unsupported. |
 
-For subsequent Linux and macOS download work, validate the downloads directory, temporary-file conventions and permissions on each target before reusing the Windows observation contract.
+**Linux Downloads.** The opt-in `linux-downloads-validation` build now observes regular Chromium `.crdownload` and Firefox `.part` files in the configured XDG Downloads directory. Chromium 156 and the local Tauri desktop verified concurrent transfers, an unconfirmed end, withdrawal and recovery. Hosted Firefox 160.0.1 confirmed concurrent temporary files and their removal. Validate a packaged desktop before enabling broader support. macOS still needs directory, browser-convention and permission evidence. [Linux browser verification](../qa/TEST_STRATEGY.md#linux-download-observation)
 
 ## Product direction
 
