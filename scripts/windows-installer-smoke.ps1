@@ -1,5 +1,13 @@
 # Run on the disposable Windows candidate runner after downloading the published NSIS artifact.
+param(
+    [string]$CandidateCommit = $env:GITHUB_SHA,
+    [string]$InstallerSha256,
+    [string]$InstallerName,
+    [ValidateSet('chrome', 'msedge', 'firefox')][string]$DownloadBrowser,
+    [ValidateSet('after-launch', 'at-launch')][string]$DownloadTiming = 'after-launch'
+)
 $ErrorActionPreference = 'Stop'
+if ($DownloadTiming -eq 'at-launch' -and !$DownloadBrowser) { throw 'Startup validation requires a browser.' }
 $artifact = 'output/downloaded-candidate'
 $report = 'output/windows-installer-smoke.txt'
 $work = Join-Path $env:RUNNER_TEMP ("glance-smoke-" + [guid]::NewGuid())
@@ -34,12 +42,14 @@ try {
     $installers = @(Get-ChildItem -LiteralPath $artifact -Filter '*.exe' -File)
     if ($installers.Count -ne 1) { throw 'Expected exactly one published installer.' }
     $installer = $installers[0]
+    if ($InstallerName -and $installer.Name -cne $InstallerName) { throw 'Installer filename differs from the freeze record.' }
     $digest = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash
+    if ($InstallerSha256 -and $digest -cne $InstallerSha256) { throw 'Installer differs from the frozen SHA-256.' }
     $manifest = Get-Content -LiteralPath (Join-Path $artifact 'candidate.txt')
-    foreach ($expected in "Commit: $env:GITHUB_SHA", "Installer: $($installer.Name)", "SHA256: $digest") {
+    foreach ($expected in "Commit: $CandidateCommit", "Installer: $($installer.Name)", "SHA256: $digest") {
         if ($manifest -cnotcontains $expected) { throw "Artifact manifest mismatch for $expected" }
     }
-    Record "Verified $($installer.Name) at commit $env:GITHUB_SHA, SHA-256 $digest."
+    Record "Verified $($installer.Name) at commit $CandidateCommit, SHA-256 $digest."
 
     foreach ($scope in 'HKCU:', 'HKLM:') {
         foreach ($root in 'Software', 'Software\WOW6432Node') {
@@ -62,8 +72,26 @@ try {
     $uninstallCopy = Join-Path $work 'uninstall.exe'
     Copy-Item -LiteralPath $uninstaller -Destination $uninstallCopy
     $app = $null
+    $staged = $null
     try {
+        if ($DownloadTiming -eq 'at-launch') {
+            $ready = Join-Path $work 'transfers-ready'
+            $argsForNode = @('scripts/windows-browser-downloads.mjs', '--await-product', $DownloadBrowser, $CandidateCommit, $digest, [IO.Path]::GetFileName($work))
+            $staged = Start-Process -FilePath (Get-Command node).Source -ArgumentList $argsForNode -PassThru -NoNewWindow -WorkingDirectory (Get-Location).Path
+            $deadline = [Diagnostics.Stopwatch]::StartNew()
+            while (!(Test-Path -LiteralPath $ready)) {
+                if ($staged.HasExited -or $deadline.Elapsed.TotalSeconds -gt 90) { throw 'Browser did not prepare two transfers before launch.' }
+                Start-Sleep -Milliseconds 100
+            }
+            Assert-NoOtherApp 0
+            Record 'Confirmed two held browser transfers and no product process immediately before launch.'
+        }
         $app = Start-Process -FilePath $product -WorkingDirectory $installDir -PassThru
+        if ($staged) {
+            $pendingPid = Join-Path $work 'product-pid.tmp'
+            [IO.File]::WriteAllText($pendingPid, $app.Id.ToString())
+            [IO.File]::Move($pendingPid, (Join-Path $work 'product-pid'))
+        }
         $sawWindow = $false
         foreach ($second in 1..10) {
             if ($app.WaitForExit(1000)) { throw "Product exited during launch with code $($app.ExitCode)." }
@@ -73,11 +101,25 @@ try {
             }
         }
         Record "Installed app.exe (PID $($app.Id)) stayed running for ten seconds. Observed a Glance Bar main window: $sawWindow."
+        if ($DownloadBrowser) {
+            if (!$sawWindow) { throw 'An installed product window is required to observe downloads.' }
+            if ($staged) {
+                if (!$staged.WaitForExit(90000) -or $staged.ExitCode -ne 0) { throw "$DownloadBrowser startup download-card validation failed." }
+            } else {
+                node scripts/windows-browser-downloads.mjs $app.Id $DownloadBrowser $CandidateCommit $digest
+                if ($LASTEXITCODE -ne 0) { throw "$DownloadBrowser download-card validation failed." }
+            }
+            Record "Observed two $DownloadBrowser downloads, unconfirmed end and return to Resident in the installed product."
+        }
     } catch {
         # Keep the launch failure visible if uninstall also fails in the finally block.
         Record "Launch check failed: $($_.Exception.Message)"
         throw
     } finally {
+        if ($staged -and !$staged.HasExited) {
+            $staged.Kill($true)
+            $staged.WaitForExit()
+        }
         $ownedId = if ($app -and !$app.HasExited) { $app.Id } else { 0 }
         Assert-NoOtherApp $ownedId
         $runningAtUninstall = $app -and !$app.HasExited

@@ -1,0 +1,37 @@
+# Linux and macOS validation packages
+
+Run **Actions → Linux and macOS validation packages → Run workflow** on the revision to validate, or push that revision to a branch under `platform-build/`. The jobs build the normal product from the event commit using the repository lockfiles. Each uploads its package and downloads that artifact by ID before the installation check. [Workflow](../../.github/workflows/platform-packages.yml)
+
+| Target | Package | Hosted installation check |
+|---|---|---|
+| Ubuntu 24.04 x64 | Debian package | Installs through APT, verifies the application icon and launcher, and opens the installed Glance Bar desktop entry on an isolated D-Bus/Xvfb/Openbox desktop. The standard build adds a real Xfce panel, hides the window twice and uses the tray menu to recall the status center and open Settings. Both actions must recover the same installed PID and X11 window. The job then purges the package. |
+| macOS 15 Apple Silicon | ZIP containing Glance Bar.app | Verifies the ad hoc signature and arm64 executable, opens the installed bundle and observes its window. Launches again with the login item's `--minimized` argument, checks that the process stays alive with the bar hidden, then reopens the same bundle through Launch Services and checks that the same PID displays the bar. Removes the test installation after exit. |
+
+Download the `package-<target>-<commit>-attempt<N>` artifact from the run. Extract it, compare `commit.txt` with the requested revision, and run `shasum -a 256 --check SHA256SUMS` in that directory. On Ubuntu, install the listed .deb with `sudo apt install "./$(cat filename.txt)"`. On an Apple Silicon Mac, extract the ZIP with `ditto -x -k "$(cat filename.txt)" .` and open the app. The macOS package is ad hoc signed and has no Apple notarization ticket. Record any Gatekeeper prompt in a physical installation report.
+
+The `smoke-<target>-<commit>-attempt<N>` artifact contains the installer and window observations. On macOS, the observer also clicks the menu-bar icon when the runner already grants event-posting access and exposes a unique status item owned by the application. The log records whether this click ran. The Finder reopen check runs independently. Physical desktop verification still covers unobserved tray actions, actual login after reboot, saved preferences, display changes and platform-specific providers. [Platform checklist](../plans/STAGE6_CROSS_PLATFORM_DESIGN.md)
+
+## Linux tray recall
+
+The standard package job starts a single Status Tray plug-in in an isolated Xfce panel. On the private session bus it checks that the registered StatusNotifier item belongs to the installed product process and reads its exported menu order. After each window-manager close, the test locates the visible tray button through AT-SPI or its single XEmbed plug-in, right-clicks it and navigates the panel’s native GTK popup with the keyboard. WebKit must display the Resident metrics after **Show / Recall Status Center** and the Settings dialog after **Open Settings**. The smoke log records the Xfce version, PID and X11 window ID. [Tray observer](../../scripts/smoke-installed-tray.py)
+
+On December 1, 2026, the archived standard Linux package listed below passed both actions with Xfce 4.20.4, Openbox, Xvfb and Ayatana StatusNotifier on a private D-Bus session. The desktop entry launched the executable from the unpacked package. Both recalls preserved PID 110534 and XID 10485763. The Ubuntu 24.04 hosted job installed the package through APT and repeated both actions on Xfce 4.18.4 with PID 13738 and XID 12582915 before purging it. Native Wayland shells, physical desktops, other tray hosts and login after reboot remain open. [Installed tray smoke](https://github.com/Team-Novara/Glance-Bar/actions/runs/46697141209/artifacts/15513599304)
+
+## Linux MPRIS validation build
+
+The additional `package-x86_64-unknown-linux-gnu-mpris-validation-<commit>-attempt<N>` artifact contains a .deb with an `mpris-validation` package version and a `feature.txt` manifest. This build opts into the Cargo feature `linux-mpris-validation`. The standard Linux artifact uses the default feature set. Install one flavor at a time on a test machine, since both own the same Debian package name and desktop entry.
+
+The validation job opens the installed desktop entry on its own session bus, verifies the initial Resident card, plays a generated tagged FLAC with VLC and confirms the title through MPRIS. It reads the installed WebKit view through AT-SPI to check the title, artist and absence of playback buttons. After VLC exits, the Resident metrics must stay visible beyond the normal eight-second rotation. The associated smoke artifact contains the results. Physical Linux desktop and player coverage remains in the [platform checklist](../plans/STAGE6_CROSS_PLATFORM_DESIGN.md).
+
+## Verified integration packages · 2026-12-01
+
+All three files below came from integration commit `cf95fa3ed539cc331445c4fb074502df6be12992`. Each checksum covers the installable file inside its GitHub Actions artifact. GitHub lists these artifacts through March 1, 2027. [Build record](https://github.com/Team-Novara/Glance-Bar/actions/runs/46677550538)
+
+| Build | Download | SHA-256 |
+| --- | --- | --- |
+| Apple Silicon app | [Glance-Bar-arm64.app.zip](https://github.com/Team-Novara/Glance-Bar/actions/runs/46677550538/artifacts/15505207055) | `25845fe9b22e91577221e2d50fa80e8fdf7f658f0181fe00dfc7338fdad11a58` |
+| Linux x64 standard | [Glance Bar_1.0.0_amd64.deb](https://github.com/Team-Novara/Glance-Bar/actions/runs/46677550538/artifacts/15504891198) | `e55998ce4aa0afd7c47ec47dc3dbe5d6d25f31b03de02e4784b78142de288f9d` |
+| Linux x64 MPRIS validation | [Glance Bar_1.0.0-mpris-validation_amd64.deb](https://github.com/Team-Novara/Glance-Bar/actions/runs/46677550538/artifacts/15504762764) | `dbf9f3bcdc787fda312c0bbdd6bbddcb13a4db9c3e42657feeecbb45e563903f` |
+
+- On Ubuntu 24.04, the standard and opt-in packages both launched the installed desktop entry, created a visible window under X11 and purged cleanly. With VLC playing a tagged fixture, the opt-in bar exposed the title and artist through WebKit accessibility, with zero transport buttons. The Resident card stayed visible for ten seconds after VLC exited. [Standard package check](https://github.com/Team-Novara/Glance-Bar/actions/runs/46677550538/job/142749507800) · [Installed VLC check](https://github.com/Team-Novara/Glance-Bar/actions/runs/46677550538/job/142749507700)
+- On macOS 15, the first observer reported a cleanup failure. A corrected observer verified the same archive and checksum, identified the compact window and clicked the application’s own menu-bar item. The hidden login launch and both Finder reopens preserved their respective process identity. Verification used the login argument on a hosted Mac. A real login after reboot, Gatekeeper distribution and multi-display Spaces remain open. [Original check](https://github.com/Team-Novara/Glance-Bar/actions/runs/46677550538/job/142749506999) · [Same-archive replay](https://github.com/Team-Novara/Glance-Bar/actions/runs/46681916617/job/142765302435)

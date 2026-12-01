@@ -175,7 +175,7 @@ function snapshotRealFocusState(payload: FocusAssistPayload): DesktopFocusState 
     sessionLabel: active
       ? profileLabel
         ? i18n.t("aggregation.profileModeEnabled", { profile: profileLabel })
-        : i18n.t("aggregation.focusAssistEnabled")
+        : i18n.t("aggregation.focusModeEnabled")
       : i18n.t("aggregation.focusSessionEnded"),
     detail: active
       ? i18n.t("aggregation.doNotDisturb")

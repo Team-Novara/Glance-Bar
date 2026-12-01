@@ -75,7 +75,7 @@ fn check_window(
 }
 
 pub fn run() {
-    let mut context = tauri::generate_context!();
+    let mut context = crate::app_context();
     context.config_mut().app.windows.clear();
     let nonce = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
