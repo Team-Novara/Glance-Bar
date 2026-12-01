@@ -228,10 +228,11 @@ pub struct GuestProviderCapabilitiesPayload {
     pub providers: Vec<GuestProviderCapability>,
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaSessionStatus {
     pub available: bool,
+    pub controllable: bool,
     pub playback_status: &'static str,
     pub progress: u8,
     pub position_ms: Option<u64>,

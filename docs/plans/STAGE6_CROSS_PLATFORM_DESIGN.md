@@ -24,67 +24,17 @@ Deliver platform capability parity without hiding platform gaps or weakening pri
 3. Add native and TypeScript boundary tests for every command shape.
 4. Record capability evidence and user-visible fallback behavior before declaring parity.
 
-## Linux media (MPRIS) implementation checkpoint - 2026-10-24
+## Linux media observation and validation
 
-The Linux media-session provider (`src-tauri/src/media/linux.rs`) now contains a
-complete MPRIS observation implementation behind the STAGE6 validation gate. The
-capability still reports `unsupported`; per the design rules above it stays that
-way until it has been validated on a real Linux desktop.
+Ordinary packages report `unsupported` and start no MPRIS worker. To exercise the implementation before physical desktop sign-off, use `npm run tauri -- build --features linux-mpris-validation --bundles deb`. The feature enables the observation worker only on Linux. Media commands remain read-only.
 
-- **Observation-only scope.** The provider reads the
-  `org.mpris.MediaPlayer2.Player` properties (`PlaybackStatus`, `Metadata` for
-  `xesam:title` / `xesam:artist` / `mpris:length`, `Position`) of one player
-  over the session bus using the zbus 5 blocking API, and maps them onto the
-  bounded `MediaSessionStatus` shape. No playback control is implemented or
-  exposed on Linux; `media_control` remains Windows-only. Only bounded fields
-  cross the IPC boundary: coarse playback state, 0-100 progress, millisecond
-  timeline facts, and title/artist clamped to 200 characters. Bus names, URLs
-  (`xesam:url` is never read), and raw metadata never leave the module.
+The worker reads the lexicographically first registered `org.mpris.MediaPlayer2.*` player. It waits one second between completed polls. D-Bus methods have a one-second timeout and the complete read, including the session-bus handshake, has a two-second deadline. If the bus disconnects, the worker discards the connection and reconnects on a subsequent poll. A stopped player, absent player or unreadable playback status clears the last observation. Missing timeline data leaves the progress rail indeterminate.
 
-- **Deterministic selection.** MPRIS has no "current session" concept, so the
-  provider enumerates `org.mpris.MediaPlayer2.*` well-known names and observes
-  the lexicographically first one. This keeps successive polls on the same
-  player (no flapping between running players) and makes the pick reproducible
-  for diagnostics.
+`get_media_session_status` and `status-center://media-session-changed` consume the same snapshot. Changes are emitted immediately after a poll. An active session also refreshes at least every 20 seconds under normal polling, including when paused. Each observation exposes `controllable: false`. Only the bounded status, title, artist and timeline cross the IPC boundary.
 
-- **Error codes.** Failure modes reuse the Windows provider's vocabulary:
-  `provider-failed` (session bus unreachable, `available=false`), `no-session`
-  (no MPRIS player registered, `available=false`), `no-status`
-  (`PlaybackStatus` unreadable), `no-playback-info` (`Metadata` unreadable),
-  `no-timeline` (duration or position missing/malformed), `available` (full
-  observation). Missing or wrongly typed fields map to conservative values
-  (`None` timeline, empty strings); nothing is coerced or invented. Every
-  D-Bus call is bounded by a ~1s method timeout so a hung player cannot stall
-  polling; the blocking connection is cached and rebuilt after a bus-level
-  failure.
+Run `scripts/test-linux-mpris.sh` with Cargo, FFmpeg, VLC, playerctl, dbus-daemon and the Tauri Linux build dependencies installed. It creates synthetic audio, a private bus and two real VLC processes. The test checks initial hydration, track changes, pause, a suspended player, fallback to the remaining player, disappearance, bus restart and worker shutdown. The Linux MPRIS validation workflow runs the same test and checks the disabled gate in a default build. [Workflow](../../.github/workflows/linux-media.yml)
 
-- **Gate state.** `MPRIS_VALIDATED` in `media/linux.rs` is `false`: the
-  provider returns the bounded `unsupported` payload, byte-for-byte the stub
-  behavior earlier builds reported. The Linux branch of
-  `get_media_session_status` routes through the provider, so flipping that
-  const is the single switch that enables the capability end to end. The gate
-  must only be flipped together with recorded real-desktop validation
-  evidence.
-
-- **Test strategy.** `#[cfg(test)]` unit tests in the module cover pure logic
-  only — player-name filtering and ordering, playback-status mapping,
-  microseconds→milliseconds conversion, text clamping, artist joining, progress
-  derivation and clamping, malformed/wrongly typed metadata, error-status
-  shapes, and the gate-off contract (`read_status` reports `unsupported`
-  without touching the bus). They construct zvariant values in memory and
-  require no session bus, so they pass in CI environments without D-Bus.
-  Verified on Linux: `cargo test` 40 passed / 0 failed; `cargo check`,
-  `cargo clippy` (CI flags) and `cargo fmt --check` clean for the new code.
-
-- **Remaining validation work.** On a real Linux desktop with real players:
-  confirm session-bus connection caching and rebuild, player enumeration and
-  deterministic selection with multiple players running, metadata/position
-  reads across player types (e.g. Firefox, VLC, mpv), the ~1s timeout bound
-  against a hung player, and the end-user fallback behavior while gated.
-  Event emission (the `status-center://media-session-changed` refresh loop the
-  Windows media thread provides) is not yet wired on Linux and belongs to the
-  same validation step. After evidence is recorded, flip `MPRIS_VALIDATED`,
-  update the gate test, and revisit capability reporting.
+Before changing `MPRIS_VALIDATED`, run the packaged desktop on the targeted Linux desktop environments. Record player selection across different player applications, card rendering and fallback, the desktop environment and display protocol. [Platform capability matrix](PLATFORM_CAPABILITY_MATRIX.md)
 
 ## macOS media implementation checkpoint - 2026-10-24
 

@@ -7,7 +7,7 @@ import type {
   GuestProviderSourceHealthMap,
   GuestProviderSourceQuality,
   HubEvent,
-  MediaSessionCode,
+  MediaSessionObservation,
 } from "@/entities";
 
 import {
@@ -94,17 +94,7 @@ type TauriGuestProviderCapabilitiesResult =
       diagnostic: TauriRuntimeDiagnostic;
     };
 
-export type TauriMediaSessionStatus = {
-  available: boolean;
-  playbackStatus: "playing" | "paused" | "unavailable" | "unsupported";
-  progress: number;
-  positionMs?: number;
-  durationMs?: number;
-  title?: string;
-  artist?: string;
-  code: MediaSessionCode;
-  checkedAt: number;
-};
+export type TauriMediaSessionStatus = MediaSessionObservation;
 
 type TauriMediaSessionResult =
   | {
@@ -516,12 +506,13 @@ function createMediaSessionHubEvent(status: TauriMediaSessionStatus): HubEvent |
     progress: status.progress,
     payload: {
       title: "Media session",
+      ...(status.controllable !== undefined && { controllable: status.controllable }),
       subtitle,
       time: formatMediaTime(status.positionMs, status.durationMs),
       progress: status.progress,
     },
     metadata: {
-      provider: "windows-media-session",
+      provider: "native-media-session",
       privacy: "coarse",
     },
   };
@@ -652,9 +643,11 @@ function parseMediaSessionStatus(value: unknown): TauriMediaSessionStatus | unde
   const durationMs = value.durationMs ?? undefined;
   if (
     typeof value.available !== "boolean" ||
+    (value.controllable !== undefined && typeof value.controllable !== "boolean") ||
     !isMediaPlaybackStatus(value.playbackStatus) ||
     !isFiniteNumber(value.progress) ||
     !isMediaSessionCode(value.code) ||
+    (value.code === "unsupported" && value.available) ||
     !isFiniteNumber(value.checkedAt) ||
     !isOptionalNonNegativeNumber(positionMs) ||
     !isOptionalNonNegativeNumber(durationMs)
@@ -667,6 +660,7 @@ function parseMediaSessionStatus(value: unknown): TauriMediaSessionStatus | unde
 
   return {
     available: value.available,
+    ...(value.controllable !== undefined && { controllable: value.controllable }),
     playbackStatus: value.playbackStatus,
     progress: Math.max(0, Math.min(100, Math.round(value.progress))),
     positionMs,
