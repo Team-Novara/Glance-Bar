@@ -1,7 +1,7 @@
 ﻿# Read only the UIA subtree rooted at the already verified installed product's HWND.
 param(
     [Parameter(Mandatory)][int]$ProductId,
-    [Parameter(Mandatory)][ValidateSet('resident','active','ended')][string]$Expected
+    [Parameter(Mandatory)][ValidateSet('resident','active','initial-active','ended')][string]$Expected
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
@@ -37,7 +37,10 @@ do {
             $line = $state | ConvertTo-Json -Compress
             if ($line -ne $previous) { Write-Host "$Expected observation $line"; $previous = $line }
             if ($Expected -eq 'resident' -and $state.resident -and !$state.two -and !$state.ended) { exit 0 }
-            if ($Expected -eq 'active' -and $state.two -and $state.indeterminate -and !$state.controls) { exit 0 }
+            if ($Expected -eq 'initial-active' -and ($state.resident -or $state.single -or $state.ended -or $state.notFound)) {
+                throw 'The first observed card did not show the two held transfers.'
+            }
+            if ($Expected -in @('active','initial-active') -and $state.two -and $state.indeterminate -and !$state.controls) { exit 0 }
             if ($Expected -eq 'ended' -and $state.ended -and !$state.two -and !$state.controls) { exit 0 }
         } catch [System.Windows.Automation.ElementNotAvailableException] {
             # A changing card can replace the object during a read.
