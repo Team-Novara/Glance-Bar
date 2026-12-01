@@ -247,11 +247,11 @@ function isMediaSessionCode(value: unknown): value is MediaSessionCode {
   );
 }
 
-/** Linux requires the native build and XDG directory to confirm support. */
+/** Linux and macOS require a native build and a readable Downloads directory. */
 export function getDownloadMonitorSupport(): "available" | "preflight" | "unsupported" {
   if (!getTauriInvoke() || typeof navigator === "undefined") return "unsupported";
   if (/Win/.test(navigator.platform)) return "available";
-  return /^Linux/.test(navigator.platform) ? "preflight" : "unsupported";
+  return /^(Linux|Mac)/.test(navigator.platform) ? "preflight" : "unsupported";
 }
 
 export function onDownloadChanged(

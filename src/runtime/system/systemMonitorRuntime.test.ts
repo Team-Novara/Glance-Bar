@@ -875,11 +875,13 @@ describe("systemMonitorRuntime.test", () => {
       assert.equal(getDownloadMonitorSupport(), "available");
     });
 
-    it("probes a native Linux build and leaves other platforms unsupported", () => {
+    it("probes native Linux and macOS builds without assuming directory access", () => {
       setTauriInvoke();
       setNavigatorPlatform("Linux x86_64");
       assert.equal(getDownloadMonitorSupport(), "preflight");
       setNavigatorPlatform("MacIntel");
+      assert.equal(getDownloadMonitorSupport(), "preflight");
+      setNavigatorPlatform("iPhone");
       assert.equal(getDownloadMonitorSupport(), "unsupported");
     });
 
@@ -1046,7 +1048,7 @@ describe("systemMonitorRuntime.test", () => {
       assert.equal(getFocusAssistMonitorSupport(), "available");
     });
 
-    it("probes a native Linux build and leaves other platforms unsupported", () => {
+    it("probes native Linux and macOS builds without assuming directory access", () => {
       vi.stubGlobal("navigator", { platform: "Linux" });
       vi.stubGlobal("__TAURI__", { core: { invoke: async () => undefined } });
 
