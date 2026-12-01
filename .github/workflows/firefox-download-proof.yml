@@ -1,0 +1,14 @@
+name: Verify Linux Firefox downloads
+on:
+  push:
+    branches: ["browser-validation/firefox-*"]
+permissions:
+  contents: read
+jobs:
+  native-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Observe two real Firefox downloads on Linux
+        run: dbus-run-session -- python3 scripts/fixtures/firefox-download-behavior.py
