@@ -27,6 +27,8 @@ On December 1, 2026, the hosted Ubuntu 24.04 job installed the standard .deb for
 
 A separate session-manager check used the same archived package with Xfce Session 4.20.2, Xfwm 4.20.0 and Panel 4.20.4. Settings generated the registration on a private profile. On a fresh Xvfb display and D-Bus session for that profile, starting `xfce4-session` itself launched the registered executable from a path containing a space and a literal percent sign. Glance Bar stayed hidden until the tray recalled PID 125547 and XID 18874371. After Settings removed the entry, a second fresh Xfce session showed no Glance Bar tray item or window during ten seconds of observation. A physical display-manager login after reboot and native Wayland sessions remain open.
 
+A private Linux profile with a read-only autostart directory also exercised the native commands through the real WebKit page. Enabling and disabling returned operation-specific permission errors to JavaScript. The rejected responses contained no filesystem path, and restoring write access allowed both operations to succeed.
+
 ## Linux MPRIS validation build
 
 The additional `package-x86_64-unknown-linux-gnu-mpris-validation-<commit>-attempt<N>` artifact contains a .deb with an `mpris-validation` package version and a `feature.txt` manifest. This build opts into the Cargo feature `linux-mpris-validation`. The standard Linux artifact uses the default feature set. Install one flavor at a time on a test machine, since both own the same Debian package name and desktop entry.
