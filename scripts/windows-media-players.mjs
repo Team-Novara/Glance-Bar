@@ -103,30 +103,23 @@ try {
   });
   if (!selfTest) await observe("baseline");
   const first = await startPlayer("chrome");
-  const hasFirstSession = selfTest || await observe("first", [0, 3]) === 0;
-  if (!selfTest && hasFirstSession && await observe("pause", [0, 4]) === 0) {
+  if (!selfTest) await observe("first");
+  if (!selfTest && await observe("pause", [0, 4]) === 0) {
     await first.waitForFunction(() => document.querySelector("audio").paused);
     const resumed = await observe("resume", [0, 4]);
     if (resumed === 0) await verifyPlaying(first);
     else await play(first);
   }
-  const second = await startPlayer("msedge");
-  if (!selfTest) {
-    // With no OS-visible first publisher, also exercise Edge before recording a hosted source limit.
-    await observe(hasFirstSession ? "second" : "no-publishers");
-    if (!hasFirstSession) {
-      await verifyPlaying(second);
-      console.log("Hosted limit: Windows enumerated zero sessions through both browser playbacks; RC1 stayed Resident.");
-    }
-  }
+  await startPlayer("msedge");
+  if (!selfTest) await observe("second");
   await closePlayer("msedge");
   await play(first);
-  if (!selfTest && hasFirstSession) await observe("first");
+  if (!selfTest) await observe("first");
   await closePlayer("chrome");
   if (!selfTest) {
     await observe("empty");
     await writeFile("output/windows-media-players.json", JSON.stringify({
-      candidateCommit, installerSha256, result: hasFirstSession ? "observed-two-sessions" : "no-hosted-sessions",
+      candidateCommit, installerSha256, result: "observed-two-sessions",
       observations, run: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT,
     }, null, 2) + "\n");
   }

@@ -63,22 +63,18 @@ internal static class Program
         var manager = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(8));
         var watch = Stopwatch.StartNew();
         var emptySince = Stopwatch.StartNew();
-        bool everHadSession = false;
         string last = "";
         while (watch.Elapsed < TimeSpan.FromSeconds(42))
         {
             var os = await ReadSessions(manager);
-            everHadSession |= os.Count > 0;
             ProductView productView;
             try { productView = ReadProduct(product); }
             catch (ElementNotAvailableException) { await Task.Delay(200); continue; }
             var card = productView.Card;
             var line = JsonSerializer.Serialize(new { stage, os, card });
             if (line != last) { Console.WriteLine(line); last = line; }
-            if (stage is "baseline" or "empty" or "no-publishers")
+            if (stage is "baseline" or "empty")
             {
-                if (stage == "no-publishers" && (os.Count != 0 || os.Current != "none"))
-                    throw new InvalidOperationException("Windows exposed a session during the no-publishers check.");
                 if (os.Count != 0 || os.Current != "none" || !card.Resident || card.FirstTitle || card.FirstArtist
                     || card.SecondTitle || card.SecondArtist || card.Play || card.Pause)
                     emptySince.Restart();
@@ -99,12 +95,18 @@ internal static class Program
                     var button = paused ? productView.Play : productView.Pause;
                     if (button != null)
                     {
-                        ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+                        // An aria-pressed WebView2 button exposes Toggle rather than Invoke.
+                        if (button.TryGetCurrentPattern(TogglePattern.Pattern, out var toggle))
+                            ((TogglePattern)toggle).Toggle();
+                        else if (button.TryGetCurrentPattern(InvokePattern.Pattern, out var invoke))
+                            ((InvokePattern)invoke).Invoke();
+                        else
+                            throw new InvalidOperationException("Unsupported media button patterns: " +
+                                string.Join(", ", button.GetSupportedPatterns().Select(p => p.ProgrammaticName)));
                         Console.WriteLine("Invoked the installed media button for " + stage + ".");
                         return 0;
                     }
                 }
-                if (stage == "first" && !everHadSession && watch.Elapsed >= TimeSpan.FromSeconds(18)) return 3;
             }
             await Task.Delay(300);
         }
