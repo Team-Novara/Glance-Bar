@@ -1,5 +1,4 @@
 import type {
-  ClipboardPayload,
   FocusAssistPayload,
   HubEvent,
   HubMode,
@@ -143,8 +142,8 @@ export function createHubStoreState(events: HubEvent[], now = Date.now()): HubSt
         ? { ...musicEvent.payload, progress: clampProgress(musicEvent.payload.progress) }
         : undefined,
     clipboard:
-      clipboardEvent && clipboardEvent.payload && "text" in clipboardEvent.payload
-        ? { ...(clipboardEvent.payload as ClipboardPayload) }
+      clipboardEvent?.payload && "copiedAt" in clipboardEvent.payload
+        ? { copiedAt: clipboardEvent.payload.copiedAt }
         : undefined,
     focus:
       focusEvent && focusEvent.payload && "active" in focusEvent.payload

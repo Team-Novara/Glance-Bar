@@ -23,6 +23,12 @@ this is what lets a transient IPC failure render `Stale`/`Unavailable` rather
 than silently keeping an old Live value. The desktop hook clears its cached
 system payload when the bus snapshot no longer contains an active event.
 
+The native clipboard monitor uses the first successful read as its baseline.
+A change to nonempty text emits only the observation timestamp. The IPC
+listener projects legacy payloads to that same shape. Each notice replaces
+one clipboard event and expires five seconds after its timestamp. While a
+higher-priority card is active, the same deadline still applies.
+
 ## Aggregation, resolution, and scheduling
 
 Aggregation turns active hub events and runtime facts into desktop-status inputs. On the live desktop, effects feed available kinds and manual selections to the stateful scheduler. React renders its selected kind against the current observations. An explicitly chosen guest with no current observation shows an empty card without actions. Standalone snapshots can use the pure resolver. Both paths treat `preferredUntil` as an absolute, exclusive deadline. A new selection pins its card for 20 seconds from that click.

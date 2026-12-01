@@ -108,31 +108,29 @@ describe("systemMonitorRuntime.test", () => {
       const received: ClipboardChangedPayload[] = [];
       await onClipboardChanged((content) => received.push(content));
 
-      const payload: ClipboardChangedPayload = {
-        text: "https://github.com/example",
-        sourceApp: "TestApp",
-        copiedAt: 1_780_743_600_000,
-      };
+      const payload: ClipboardChangedPayload = { copiedAt: Date.now() };
       fire(payload);
 
       assert.equal(received.length, 1);
       assert.deepEqual(received[0], payload);
     });
 
-    it("forwards the payload fields without mutation", async () => {
+    it("projects legacy payloads to the timestamp and ignores malformed notices", async () => {
       const { fire } = captureListen();
       const received: ClipboardChangedPayload[] = [];
-      await onClipboardChanged((content) => received.push(content));
+      await onClipboardChanged((notice) => received.push(notice));
 
-      fire({ text: "secret-token", sourceApp: "Browser", copiedAt: 12345 });
-
-      const first = received[0];
-      if (!first) {
-        throw new Error("expected payload to be forwarded");
+      fire({ text: "private clipboard text", sourceApp: "Browser", copiedAt: 12345 });
+      for (const invalid of [
+        null,
+        {},
+        { copiedAt: -1 },
+        { copiedAt: "12345" },
+        { copiedAt: NaN },
+      ]) {
+        fire(invalid);
       }
-      assert.equal(first.text, "secret-token");
-      assert.equal(first.sourceApp, "Browser");
-      assert.equal(first.copiedAt, 12345);
+      assert.deepEqual(received, [{ copiedAt: 12345 }]);
     });
 
     it("returns the unlisten function for cleanup", async () => {

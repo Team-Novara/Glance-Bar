@@ -1,7 +1,12 @@
 import { listen } from "@tauri-apps/api/event";
 
-import type { DownloadObservation, FocusAssistCode, MediaSessionCode } from "@/entities";
-import { isOptionalNonNegativeNumber } from "@/shared/lib/runtimeGuards";
+import type {
+  ClipboardPayload,
+  DownloadObservation,
+  FocusAssistCode,
+  MediaSessionCode,
+} from "@/entities";
+import { isOptionalNonNegativeNumber, parseClipboardNotice } from "@/shared/lib/runtimeGuards";
 
 import { getTauriInvoke, type TauriInvoke } from "../tauri/tauriRuntime";
 
@@ -29,11 +34,7 @@ export type NotificationSummary = {
   checkedAt: number;
 };
 
-export type ClipboardChangedPayload = {
-  text: string;
-  sourceApp: string;
-  copiedAt: number;
-};
+export type ClipboardChangedPayload = ClipboardPayload;
 
 export type MediaSessionChangedPayload = {
   available: boolean;
@@ -164,10 +165,11 @@ export function onNotificationsChanged(
 }
 
 export function onClipboardChanged(
-  handler: (content: ClipboardChangedPayload) => void,
+  handler: (notice: ClipboardChangedPayload) => void,
 ): Promise<() => void> {
-  return listen<ClipboardChangedPayload>(CLIPBOARD_CHANGED_EVENT, (event) => {
-    handler(event.payload);
+  return listen<unknown>(CLIPBOARD_CHANGED_EVENT, ({ payload }) => {
+    const notice = parseClipboardNotice(payload);
+    if (notice && notice.copiedAt <= Date.now()) handler(notice);
   });
 }
 

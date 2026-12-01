@@ -213,17 +213,18 @@ describe("useDesktopStatusRuntime", () => {
 
   it("retains only sanitized diagnostic observations after display events expire", async () => {
     let bus!: HubEventBus;
+    const legacyNotice = {
+      text: "private clipboard value",
+      sourceApp: "Private App",
+      copiedAt: Date.now(),
+    };
     const event: HubEvent = {
       id: "clipboard-observation",
       type: "clipboard",
       source: "clipboard",
       createdAt: Date.now(),
       expiresAt: Date.now() + 100,
-      payload: {
-        text: "private clipboard value",
-        sourceApp: "Private App",
-        copiedAt: Date.now(),
-      },
+      payload: legacyNotice,
       metadata: { code: "provider-failed", checkedAt: Date.now() },
     };
     const dependencies: DesktopRuntimeDependencies = {

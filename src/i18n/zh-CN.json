@@ -33,7 +33,7 @@
     },
     "clipboard": {
       "label": "剪贴板",
-      "description": "展示最近复制的内容及来源。",
+      "description": "复制文本时显示简短提示。",
       "eyebrow": "剪贴板"
     },
     "focus": {
@@ -83,10 +83,7 @@
       "detail": "KB5039302"
     },
     "clipboard": {
-      "title": "已复制内容",
-      "subtitle": "剪贴板更新",
-      "detail": "来自浏览器",
-      "copiedText": "https://github.com/jay77721/Cober-Windows-Bar"
+      "title": "暂无复制记录"
     },
     "focus": {
       "title": "专注模式",
@@ -189,7 +186,7 @@
     "inProgress": "进行中",
     "systemTaskProcessing": "系统任务处理中",
     "desktopNotification": "桌面通知",
-    "clipboardUpdated": "已复制内容",
+    "clipboardUpdated": "已复制",
     "recentMessage": "最近消息",
     "newNotificationReceived": "收到新的通知",
     "notificationCenter": "通知中心",
@@ -223,10 +220,6 @@
       "badge": "未检测到播放器"
     },
     "controlFailed": "无法控制播放"
-  },
-  "clipboard": {
-    "openInBrowser": "打开浏览器",
-    "openFailed": "无法打开链接"
   },
   "focus": {
     "stop": "结束专注",

@@ -182,10 +182,12 @@ When more than one state is active at the same time, the bar shows the **highest
 | 4 | **Notification** | Latest foreground notification. |
 | 5 | **Download** | In-progress, completed, or failed transfer. |
 | 6 | **Media** | Playing media; alternates with resident when nothing above is active. |
-| 7 | **Clipboard** | Recently copied content. |
+| 7 | **Clipboard** | “Copied” for five seconds from the latest observed text copy. The notice contains no preview, source app or link action. |
 | 8 (lowest) | **Resident** | System performance; the default home / fallback. |
 
 > Traceability: `src/entities/status/config.ts:36-45` (`DESKTOP_STATUS_PRIORITY_ORDER`). This single list drives both the resolver snapshot path and the hook event path; the two must stay in sync.
+
+**Clipboard walkthrough on Windows.** With the bar closed, copy sample text, then start the bar and leave it idle. It should stay on Resident. Copy a sample URL while no higher-priority status is active. The bar should show “Copied.” After about three seconds copy the same URL again. The notice should expire about five seconds after that second observation. Clear the clipboard or copy an image and confirm the bar stays quiet. Record the timing and candidate commit in the report.
 
 ### 4.2 How conflicts resolve
 

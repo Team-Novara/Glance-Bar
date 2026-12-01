@@ -50,8 +50,6 @@ export type MediaSessionCode =
   | "no-timeline";
 
 export type ClipboardPayload = {
-  text: string;
-  sourceApp: string;
   copiedAt: number;
 };
 

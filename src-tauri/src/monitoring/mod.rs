@@ -14,43 +14,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tauri::Emitter;
 
-use crate::types::{ClipboardContent, FocusAssistStatePayload, NotificationSummaryPayload};
+use crate::types::{FocusAssistStatePayload, NotificationSummaryPayload};
+
+mod clipboard;
+pub use clipboard::start_clipboard_monitor;
 
 #[cfg(windows)]
 use crate::types::DownloadFolderStatus;
 
-const STATUS_CENTER_CLIPBOARD_EVENT: &str = "status-center://clipboard-changed";
 const STATUS_CENTER_FOCUS_ASSIST_EVENT: &str = "status-center://focus-assist-changed";
 const STATUS_CENTER_NOTIFICATION_EVENT: &str = "status-center://notifications-changed";
 const FOCUS_ASSIST_MONITOR_INTERVAL: std::time::Duration = std::time::Duration::from_secs(2);
-const CLIPBOARD_POLL_INTERVAL: std::time::Duration = std::time::Duration::from_millis(800);
-/// Spawns the clipboard polling thread. Every 800ms it reads the system
-/// clipboard via `arboard` and emits a [`STATUS_CENTER_CLIPBOARD_EVENT`] when
-/// non-empty text is detected. Exits its loop when `shutdown` is set.
-pub fn start_clipboard_monitor(app_handle: tauri::AppHandle, shutdown: Arc<AtomicBool>) {
-    std::thread::spawn(move || {
-        let mut clipboard = match arboard::Clipboard::new() {
-            Ok(c) => c,
-            Err(_) => return,
-        };
-        loop {
-            std::thread::sleep(CLIPBOARD_POLL_INTERVAL);
-            if shutdown.load(Ordering::Relaxed) {
-                break;
-            }
-            if let Ok(text) = clipboard.get_text() {
-                if !text.is_empty() {
-                    let payload = ClipboardContent {
-                        text,
-                        source_app: String::new(),
-                        copied_at: crate::unix_time_ms(),
-                    };
-                    let _ = app_handle.emit(STATUS_CENTER_CLIPBOARD_EVENT, &payload);
-                }
-            }
-        }
-    });
-}
 
 /// Spawns the focus-assist polling thread. Every 2s it reads the Windows
 /// QuietHours registry state and emits [`STATUS_CENTER_FOCUS_ASSIST_EVENT`]

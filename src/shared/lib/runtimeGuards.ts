@@ -1,4 +1,4 @@
-import type { HubEvent } from "@/entities";
+import type { ClipboardPayload, HubEvent } from "@/entities";
 
 /**
  * Type guard: checks if a value is a non-null, non-array object.
@@ -32,13 +32,27 @@ export function isOptionalRecord(value: unknown): boolean {
   return value === undefined || isRecord(value);
 }
 
+/** Allow only the timestamp, including when an older producer supplies text. */
+export function parseClipboardNotice(value: unknown): ClipboardPayload | undefined {
+  if (!isRecord(value)) return undefined;
+  const { copiedAt } = value;
+  return typeof copiedAt === "number" && Number.isSafeInteger(copiedAt) && copiedAt > 0
+    ? { copiedAt }
+    : undefined;
+}
+
 /**
  * Shallow-clones a HubEvent, including payload and metadata.
  */
 export function snapshotHubEvent(event: HubEvent): HubEvent {
   return {
     ...event,
-    payload: event.payload ? { ...event.payload } : undefined,
+    payload:
+      event.type === "clipboard"
+        ? parseClipboardNotice(event.payload)
+        : event.payload
+          ? { ...event.payload }
+          : undefined,
     metadata: event.metadata ? { ...event.metadata } : undefined,
   };
 }
@@ -125,7 +139,12 @@ export function parseHubEvent(value: unknown): HubEvent | undefined {
     createdAt: value.createdAt,
     ...(value.expiresAt !== undefined && { expiresAt: value.expiresAt as number }),
     ...(value.progress !== undefined && { progress: value.progress as number }),
-    ...(value.payload !== undefined && { payload: value.payload as HubEvent["payload"] }),
+    ...(value.payload !== undefined && {
+      payload:
+        value.type === "clipboard"
+          ? parseClipboardNotice(value.payload)
+          : (value.payload as HubEvent["payload"]),
+    }),
     ...(value.metadata !== undefined && { metadata: value.metadata as Record<string, unknown> }),
   };
 }

@@ -273,9 +273,7 @@ pub struct SystemPerformanceStatusPayload {
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ClipboardContent {
-    pub text: String,
-    pub source_app: String,
+pub struct ClipboardNotice {
     pub copied_at: u64,
 }
 
