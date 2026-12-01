@@ -6,8 +6,8 @@
 // is delegated to the active PlatformWindowPolicy selected below.
 
 use crate::types::{
-    SharedDesktopProductState, StatusCenterSettingsPayload, StatusWindowPosition,
-    WindowPositionCorrection,
+    CompactStatusWindow, SharedDesktopProductState, StatusCenterSettingsPayload,
+    StatusWindowPosition, WindowPositionCorrection,
 };
 use tauri::{Manager, PhysicalPosition, State, WebviewWindow};
 
@@ -223,6 +223,77 @@ fn ensure_window_drag_unlocked(locked: bool) -> Result<(), String> {
     Ok(())
 }
 
+// Fit the expanded panel on the compact bar's monitor in physical coordinates.
+fn settings_window_bounds(anchor: &StatusWindowPosition) -> (i32, i32, u32, u32) {
+    let scale = f64::from(anchor.scale_factor_milli.max(1)) / 1_000.0;
+    let fit_axis = |start: i32, extent: u32, preferred: f64, position: i32| {
+        let extent = i64::from(extent.max(1));
+        let margin = i64::from(STATUS_WINDOW_EDGE_MARGIN).min((extent - 1) / 2);
+        let size = ((preferred * scale).round() as i64).clamp(1, extent - 2 * margin);
+        let first = i64::from(start) + margin;
+        let last = i64::from(start) + extent - margin - size;
+        (
+            saturating_i32(i64::from(position).clamp(first, last)),
+            size as u32,
+        )
+    };
+    let (x, width) = fit_axis(anchor.work_area_x, anchor.work_area_width, 380.0, anchor.x);
+    let (y, height) = fit_axis(anchor.work_area_y, anchor.work_area_height, 600.0, anchor.y);
+    (x, y, width, height)
+}
+
+pub(crate) fn expand_settings_window<R: tauri::Runtime>(
+    window: &WebviewWindow<R>,
+    state: &SharedDesktopProductState<R>,
+) -> Result<(), String> {
+    if state
+        .lock()
+        .map_err(|e| e.to_string())?
+        .compact_window
+        .is_some()
+    {
+        return Ok(());
+    }
+    let anchor = capture_status_window_position(window)?;
+    let scale = window.scale_factor().map_err(|e| e.to_string())?;
+    let compact_size = window
+        .inner_size()
+        .map_err(|e| e.to_string())?
+        .to_logical(scale);
+    let (x, y, width, height) = settings_window_bounds(&anchor);
+    state.lock().map_err(|e| e.to_string())?.compact_window = Some(CompactStatusWindow {
+        position: Some(anchor),
+        size: compact_size,
+    });
+
+    if let Err(error) = window
+        .set_position(PhysicalPosition::new(x, y))
+        .and_then(|()| window.set_size(tauri::PhysicalSize::new(width, height)))
+    {
+        restore_compact_window(window, state)?;
+        return Err(error.to_string());
+    }
+    Ok(())
+}
+
+pub(crate) fn restore_compact_window<R: tauri::Runtime>(
+    window: &WebviewWindow<R>,
+    state: &SharedDesktopProductState<R>,
+) -> Result<bool, String> {
+    let compact = state
+        .lock()
+        .map_err(|e| e.to_string())?
+        .compact_window
+        .clone();
+    let Some(compact) = compact else {
+        return Ok(false);
+    };
+    window.set_size(compact.size).map_err(|e| e.to_string())?;
+    restore_status_window_position_for_window(window, compact.position.as_ref())?;
+    state.lock().map_err(|e| e.to_string())?.compact_window = None;
+    Ok(true)
+}
+
 /// Called from lib.rs setup — delegates shadow suppression to the active policy.
 pub(crate) fn disable_dwm_window_shadow(
     window: &WebviewWindow,
@@ -265,6 +336,14 @@ pub(crate) fn persist_status_window_position_for_window<R: tauri::Runtime>(
     state: &SharedDesktopProductState<R>,
     window: &WebviewWindow<R>,
 ) -> Result<StatusCenterSettingsPayload, String> {
+    {
+        let state = state.lock().map_err(|e| e.to_string())?;
+        if state.compact_window.is_some() {
+            return Ok(StatusCenterSettingsPayload {
+                preferences: state.preferences.clone(),
+            });
+        }
+    }
     correct_status_window_position_for_window(window)?;
     let position = capture_status_window_position(window)?;
     let preferences = {
@@ -295,24 +374,23 @@ pub(crate) fn reset_status_window_position_for_window<R: tauri::Runtime>(
     state: &SharedDesktopProductState<R>,
     window: &WebviewWindow<R>,
 ) -> Result<StatusCenterSettingsPayload, String> {
-    let monitors = window
-        .available_monitors()
-        .map_err(|error| error.to_string())?;
-    let size = window.outer_size().map_err(|error| error.to_string())?;
-    if let Some(monitor) = monitors.first() {
-        let geometry = work_area_geometry(monitor);
-        let width = size.width.min(i32::MAX as u32) as i32;
-        let height = size.height.min(i32::MAX as u32) as i32;
-        let (x, y) = default_window_position(width, height, geometry);
-        window
-            .set_position(PhysicalPosition::new(x, y))
-            .map_err(|error| error.to_string())?;
+    // A reset during Settings takes effect when the compact bar is restored.
+    let expanded = state
+        .lock()
+        .map_err(|e| e.to_string())?
+        .compact_window
+        .is_some();
+    if !expanded {
+        restore_status_window_position_for_window(window, None)?;
     }
 
     let preferences = {
         let mut state = state
             .lock()
             .map_err(|_| "status center state lock poisoned".to_string())?;
+        if let Some(compact) = state.compact_window.as_mut() {
+            compact.position = None;
+        }
         state.preferences.window_position = None;
         state.preferences.clone()
     };
@@ -404,8 +482,23 @@ pub fn show_status_center_window(app: tauri::AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub fn open_status_center_settings(app: tauri::AppHandle) -> Result<(), String> {
-    crate::request_open_settings(&app, "invoke");
-    Ok(())
+    crate::request_open_settings(&app, "invoke")
+}
+
+#[tauri::command]
+pub fn is_status_center_settings_open(
+    state: State<'_, SharedDesktopProductState<tauri::Wry>>,
+) -> Result<bool, String> {
+    Ok(state
+        .lock()
+        .map_err(|e| e.to_string())?
+        .compact_window
+        .is_some())
+}
+
+#[tauri::command]
+pub fn close_status_center_settings(app: tauri::AppHandle) -> Result<(), String> {
+    crate::close_status_center_settings(&app)
 }
 
 #[tauri::command]
@@ -474,6 +567,23 @@ fn clamp_window_axis(position: i32, window_size: i32, area_start: i32, area_size
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn settings_window_fits_a_scaled_work_area_at_the_displays_edge() {
+        let mut anchor = StatusWindowPosition {
+            x: -400,
+            y: 950,
+            work_area_x: -1920,
+            work_area_y: 0,
+            work_area_width: 1920,
+            work_area_height: 1040,
+            scale_factor_milli: 1500,
+        };
+        assert_eq!(settings_window_bounds(&anchor), (-578, 132, 570, 900));
+        anchor.work_area_width = 480;
+        anchor.work_area_height = 320;
+        assert_eq!(settings_window_bounds(&anchor), (-1912, 8, 464, 304));
+    }
 
     #[test]
     fn clamp_window_axis_clamps_within_bounds() {

@@ -148,7 +148,8 @@ export function DesktopPage() {
     <main
       className="product-status-window"
       data-testid="desktop-preview"
-      onPointerDownCapture={handlePointerDown}
+      data-settings-open={settingsOpen || undefined}
+      onPointerDownCapture={settingsOpen ? undefined : handlePointerDown}
     >
       <section className="product-status-center" aria-label={shellCopy.ariaLabel}>
         {renderDesktopStatusTemplate(resolvedState)}

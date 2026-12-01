@@ -156,10 +156,36 @@ fn emit_status_center_action<R: tauri::Runtime>(
     );
 }
 
-fn request_open_settings<R: tauri::Runtime>(app: &tauri::AppHandle<R>, source: &'static str) {
+fn request_open_settings<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    source: &'static str,
+) -> Result<(), String> {
+    let window = app
+        .get_webview_window(STATUS_WINDOW_LABEL)
+        .ok_or_else(|| "status center window not found".to_string())?;
     reveal_status_center_window(app);
+    crate::commands::window::expand_settings_window(
+        &window,
+        &app.state::<SharedDesktopProductState<R>>(),
+    )?;
     emit_open_settings_requested(app, source);
     emit_status_center_action(app, "open-settings", None);
+    Ok(())
+}
+
+fn close_status_center_settings<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+) -> Result<(), String> {
+    let window = app
+        .get_webview_window(STATUS_WINDOW_LABEL)
+        .ok_or_else(|| "status center window not found".to_string())?;
+    if crate::commands::window::restore_compact_window(
+        &window,
+        &app.state::<SharedDesktopProductState<R>>(),
+    )? {
+        let _ = app.emit_to(STATUS_WINDOW_LABEL, "status-center://settings-closed", ());
+    }
+    Ok(())
 }
 
 fn handle_status_center_menu_event<R: tauri::Runtime>(
@@ -167,6 +193,15 @@ fn handle_status_center_menu_event<R: tauri::Runtime>(
     state: &SharedDesktopProductState<R>,
     id: &str,
 ) {
+    if id == MENU_OPEN_SETTINGS || id == crate::tray::TRAY_MENU_OPEN_SETTINGS {
+        let source = if id == MENU_OPEN_SETTINGS {
+            "menu"
+        } else {
+            "tray"
+        };
+        let _ = request_open_settings(app, source);
+        return;
+    }
     if id == MENU_RESET_POSITION {
         if let Some(window) = app.get_webview_window(STATUS_WINDOW_LABEL) {
             let _ = crate::commands::window::reset_status_window_position_for_window(
@@ -184,7 +219,6 @@ fn handle_status_center_menu_event<R: tauri::Runtime>(
 
     match id {
         crate::tray::TRAY_MENU_SHOW_STATUS_CENTER => reveal_status_center_window(app),
-        crate::tray::TRAY_MENU_OPEN_SETTINGS => request_open_settings(app, "tray"),
         MENU_REFRESH_DATA => emit_status_center_action(app, "refresh-data", None),
         MENU_ALWAYS_FLOAT => {
             state.preferences.always_float = !state.preferences.always_float;
@@ -225,7 +259,6 @@ fn handle_status_center_menu_event<R: tauri::Runtime>(
                 Some(state.preferences.lock_position),
             );
         }
-        MENU_OPEN_SETTINGS => request_open_settings(app, "menu"),
         MENU_QUIT => {
             emit_status_center_action(app, "quit", None);
             if let Some(shutdown) = app.try_state::<Arc<AtomicBool>>() {
@@ -252,6 +285,7 @@ fn reveal_status_center_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
 
 fn hide_status_center_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     if let Some(window) = app.get_webview_window(STATUS_WINDOW_LABEL) {
+        let _ = close_status_center_settings(app);
         let _ = window.hide();
     }
 }
@@ -262,7 +296,7 @@ fn toggle_status_center_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
         let is_minimized = window.is_minimized().unwrap_or(false);
 
         if is_visible && !is_minimized {
-            let _ = window.hide();
+            hide_status_center_window(app);
             return;
         }
     }
@@ -374,6 +408,8 @@ pub fn run() {
             commands::window::set_status_center_preferences,
             commands::window::show_status_center_window,
             commands::window::open_status_center_settings,
+            commands::window::is_status_center_settings_open,
+            commands::window::close_status_center_settings,
             commands::window::quit_status_center,
             commands::clipboard::set_clipboard_content,
             commands::media::media_control,
