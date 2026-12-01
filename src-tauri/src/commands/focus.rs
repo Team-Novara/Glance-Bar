@@ -5,7 +5,7 @@
 use crate::types::{FocusAssistStatePayload, NotificationSummaryPayload};
 
 // The gated Linux focus implementation (GNOME GSettings / KDE D-Bus
-// observation behind LINUX_FOCUS_VALIDATED) lives in its own submodule,
+// observation for validation builds) lives in its own submodule,
 // mirroring the media provider layout — see commands/focus/linux.rs.
 #[cfg(target_os = "linux")]
 mod linux;
@@ -57,9 +57,6 @@ pub(crate) fn read_focus_assist_state() -> FocusAssistStatePayload {
 
 #[cfg(target_os = "linux")]
 pub(crate) fn read_focus_assist_state() -> FocusAssistStatePayload {
-    // The gated Linux implementation: while LINUX_FOCUS_VALIDATED is false
-    // it returns exactly the bounded unsupported payload below, without
-    // touching the environment, gio, or the session bus.
     linux::read_focus_assist_state()
 }
 

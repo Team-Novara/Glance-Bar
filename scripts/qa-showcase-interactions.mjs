@@ -213,7 +213,7 @@ async function run() {
   await page.addInitScript(() => {
     // Force English so the not-found page and i18n keys resolve to English
     // during QA. Without this, i18next falls back to zh-CN (fallbackLng)
-    // and assertions against English strings like "Cober page not found"
+    // and assertions against English strings like "Page not found"
     // time out because the rendered text is Chinese.
     // i18next-browser-languagedetector uses its default `i18nextLng` cache
     // key. Using a different key leaves the browser locale in control and

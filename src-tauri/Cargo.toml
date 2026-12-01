@@ -13,6 +13,7 @@ default-run = "app"
 
 [features]
 linux-mpris-validation = []
+linux-focus-validation = []
 
 [lib]
 name = "app_lib"
