@@ -87,6 +87,7 @@ export type DesktopDownloadState = DesktopStatusBaseState & {
   progress: number;
   progressAccuracy?: DownloadProgressAccuracy;
   status?: DownloadObservationStatus;
+  activeDownloads?: number;
   controllable?: boolean;
   observationCode?: DownloadObservationCode;
   detail: string;
