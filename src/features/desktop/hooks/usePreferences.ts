@@ -9,7 +9,6 @@ import { getTauriInvoke } from "@/runtime/tauri/tauriRuntime";
 
 const STATUS_CENTER_SETTINGS_COMMAND = "get_status_center_settings";
 const SET_STATUS_CENTER_PREFERENCES_COMMAND = "set_status_center_preferences";
-const STATUS_WINDOW_FLOATING_COMMAND = "set_status_window_floating";
 
 const DEFAULT_PREFERENCES: DesktopStatusPreferences = {
   alwaysFloat: true,
@@ -40,11 +39,6 @@ export function usePreferences(): UsePreferencesResult {
       await invoke(SET_STATUS_CENTER_PREFERENCES_COMMAND, {
         preferences: nextValue,
       });
-      if (typeof patch.alwaysFloat === "boolean") {
-        await invoke(STATUS_WINDOW_FLOATING_COMMAND, {
-          floating: nextValue.alwaysFloat,
-        });
-      }
     }
   }, []);
 
