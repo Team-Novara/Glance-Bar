@@ -21,25 +21,47 @@ func children(_ item: AXUIElement, _ key: String) -> [AXUIElement] {
     return result as? [AXUIElement] ?? []
 }
 
-func accessibilityLabels(_ pid: pid_t) throws -> [String] {
+func compactWindow(_ window: AXUIElement) -> Bool {
+    var raw: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(window, kAXSizeAttribute as CFString, &raw) == .success,
+          let raw, CFGetTypeID(raw) == AXValueGetTypeID() else { return false }
+    var size = CGSize.zero
+    guard AXValueGetValue(raw as! AXValue, .cgSize, &size) else { return false }
+    return abs(size.width - 303) <= 1 && abs(size.height - 64) <= 1
+}
+
+struct AccessibleWindow {
+    var labels: [String] = []
+    var sawWebArea = false
+    var webButtons = 0
+    var hasDownloadAction = false
+}
+
+func accessibleWindow(_ pid: pid_t) throws -> AccessibleWindow {
     let app = AXUIElementCreateApplication(pid)
     AXUIElementSetMessagingTimeout(app, 0.5)
-    var queue = children(app, kAXWindowsAttribute)
+    let windows = children(app, kAXWindowsAttribute as String).filter(compactWindow)
+    var queue = windows.map { ($0, false) }
     var seen: [AXUIElement] = []
-    var labels: [String] = []
-    while let item = queue.popLast() {
+    var result = AccessibleWindow()
+    let actions = ["Pause download", "Resume download", "Cancel download", "暂停下载", "继续下载", "取消下载"]
+    while let (item, inWebArea) = queue.popLast() {
         guard !seen.contains(where: { CFEqual($0, item) }) else { continue }
         seen.append(item)
-        guard seen.count <= 400 else { throw ObservationError("Unexpectedly large app window accessibility tree.") }
-        let attributes = [kAXValueAttribute, kAXTitleAttribute, kAXDescriptionAttribute].compactMap { stringAttribute(item, $0) }
-        if stringAttribute(item, kAXRoleAttribute) == kAXButtonRole &&
-            attributes.contains(where: { ["Pause", "Resume", "Cancel", "暂停", "继续", "取消"].contains($0) }) {
-            throw ObservationError("A download control is exposed by the read-only card.")
+        guard seen.count <= 400 else { throw ObservationError("Unexpectedly large compact accessibility tree.") }
+        let role = stringAttribute(item, kAXRoleAttribute as String)
+        let web = inWebArea || role == "AXWebArea"
+        result.sawWebArea = result.sawWebArea || web
+        let attributes = [kAXValueAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute]
+            .compactMap { stringAttribute(item, $0 as String) }
+        if role == kAXButtonRole as String {
+            if web { result.webButtons += 1 }
+            if attributes.contains(where: actions.contains) { result.hasDownloadAction = true }
         }
-        labels.append(contentsOf: attributes)
-        queue.append(contentsOf: children(item, kAXChildrenAttribute))
+        result.labels.append(contentsOf: attributes)
+        queue.append(contentsOf: children(item, kAXChildrenAttribute as String).map { ($0, web) })
     }
-    return labels
+    return result
 }
 
 // Capture only the verified process's visible compact window. No desktop
@@ -97,11 +119,19 @@ struct InstalledDownloadCard {
                     throw ObservationError("The verified installed process no longer owns the bundle.")
                 }
                 var matched = ""
-                if ax, try matches(expected, labels: accessibilityLabels(pid)) {
-                    matched = "accessibility"
-                } else if capture, #available(macOS 14.0, *),
+                if ax {
+                    let window = try accessibleWindow(pid)
+                    if try matches(expected, labels: window.labels) {
+                        if expected != "resident" && (window.webButtons > 0 || window.hasDownloadAction) {
+                            throw ObservationError("An action button is exposed by the read-only download card.")
+                        }
+                        matched = expected != "resident" && window.sawWebArea
+                            ? "accessibility (no web buttons)" : "accessibility text"
+                    }
+                }
+                if matched.isEmpty, capture, #available(macOS 14.0, *),
                           try matches(expected, labels: await visualLabels(pid)) {
-                    matched = "window OCR"
+                    matched = "window OCR (text only)"
                 }
                 consecutive = !matched.isEmpty && matched == lastMethod ? consecutive + 1 : (matched.isEmpty ? 0 : 1)
                 lastMethod = matched
