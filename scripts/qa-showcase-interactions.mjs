@@ -361,6 +361,11 @@ async function run() {
     await expectText(panel, "Stopped, events stay");
     await expectText(panel, "Source idle");
 
+    await clickButton(panel, "Update");
+    await expectText(panel, "Mock Update Provider");
+    await expectText(mainPreview, "System update");
+    await clickButton(panel, "Return to idle");
+
     await clickButton(panel, "Music");
     await expectText(panel, "Mock Music Provider");
     await expectText(mainPreview, "Midnight City");
