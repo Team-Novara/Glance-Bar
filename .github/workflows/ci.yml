@@ -87,7 +87,10 @@ jobs:
 
   rust:
     name: rust (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    # Keep the same required Rust check on retries. A hosted macos-latest job
+    # can fail before allocation. Run the full macOS job on the arm64 image
+    # used by the package workflow when GitHub retries that workflow run.
+    runs-on: ${{ matrix.os == 'macos-latest' && github.run_attempt != '1' && 'macos-15' || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
