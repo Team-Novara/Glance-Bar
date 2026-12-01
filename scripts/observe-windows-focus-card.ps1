@@ -52,12 +52,17 @@ function Read-FocusView {
     }
 }
 
-function Wait-Card([string]$phase) {
+function Wait-Card([string]$phase, [long]$completionSince = -1) {
+    $lastCompletion = $completionSince
     $clock = [Diagnostics.Stopwatch]::StartNew()
     do {
         try {
             $view = Read-FocusView
             $count = $view.StopButtons.Count
+            if ($completionSince -ge 0 -and $view.Document) {
+                if ($view.Focus -or $count -gt 0) { throw 'Active Focus or its Stop action reappeared during completion.' }
+                if ($view.Ended -and !$view.Resident) { $lastCompletion = $timer.ElapsedMilliseconds }
+            }
             $matches = switch ($phase) {
                 'active' { $view.Focus -and !$view.Resident -and !$view.Ended -and $count -eq 1 -and $view.StopButtons[0].Current.IsEnabled }
                 'completion' { $view.Ended -and !$view.Resident -and $count -eq 0 }
@@ -65,6 +70,14 @@ function Wait-Card([string]$phase) {
             }
             if ($view.Document -and $matches) {
                 Add-Observation $phase ([ordered]@{ document=$view.Document; resident=$view.Resident; focus=$view.Focus; completion=$view.Ended; stopButtons=$count })
+                if ($completionSince -ge 0) {
+                    $duration = $timer.ElapsedMilliseconds - $completionSince
+                    $lastVisible = $lastCompletion - $completionSince
+                    Add-Observation 'completion-to-resident-ms' $duration
+                    Add-Observation 'last-visible-completion-ms' $lastVisible
+                    # UIA samples follow the product's poll and animation frames.
+                    if ($lastVisible -lt 6000 -or $duration -gt 11000) { throw "Unexpected completion interval: last seen at $lastVisible ms, Resident at $duration ms." }
+                }
                 return $view
             }
         } catch [System.Windows.Automation.ElementNotAvailableException] {
@@ -95,12 +108,7 @@ try {
     } while ($true)
     Add-Observation 'stopped-source' 'Observed NFPEnabled DWORD 0'
     $null = Wait-Card completion
-    $firstCompletion = $timer.ElapsedMilliseconds
-    $null = Wait-Card resident
-    $duration = $timer.ElapsedMilliseconds - $firstCompletion
-    Add-Observation 'completion-to-resident-ms' $duration
-    # The native poll discovers the change before the UI can be sampled. Allow for UIA sampling and scheduling.
-    if ($duration -lt 6000 -or $duration -gt 11000) { throw "Unexpected visible completion duration: $duration ms (expected an eight-second card)." }
+    $null = Wait-Card resident -completionSince $timer.ElapsedMilliseconds
     $report.result = 'passed'
 } finally {
     $report | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath output/windows-focus-desktop.json -Encoding utf8
