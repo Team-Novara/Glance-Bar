@@ -113,6 +113,7 @@ try {
     $aclKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($FocusRegistryPath, [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, $rights)
     $acl = $aclKey.GetAccessControl($aclSection)
     $savedAcl = $acl.GetSecurityDescriptorSddlForm($aclSection)
+    $originalRules = $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]).Count
     $deny = [Security.AccessControl.RegistryAccessRule]::new([Security.Principal.WindowsIdentity]::GetCurrent().User, [Security.AccessControl.RegistryRights]::SetValue, [Security.AccessControl.AccessControlType]::Deny)
     $acl.AddAccessRule($deny)
     $aclKey.SetAccessControl($acl)
@@ -143,10 +144,21 @@ try {
 } finally {
     try {
         if ($restricted) {
-            $restoreAcl = $aclKey.GetAccessControl($aclSection)
-            $restoreAcl.SetSecurityDescriptorSddlForm($savedAcl, $aclSection)
-            $aclKey.SetAccessControl($restoreAcl)
-            if ($aclKey.GetAccessControl($aclSection).GetSecurityDescriptorSddlForm($aclSection) -cne $savedAcl) { throw 'The private registry ACL did not restore exactly.' }
+            # Remove only the explicit ACE that this test added. Rebuilding an entire DACL
+            # from SDDL can change Windows inheritance-control flags on a newly created key.
+            $acl.RemoveAccessRuleSpecific($deny)
+            $aclKey.SetAccessControl($acl)
+            $restored = $aclKey.GetAccessControl($aclSection)
+            $actualAcl = $restored.GetSecurityDescriptorSddlForm($aclSection)
+            $probe = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($FocusRegistryPath, [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, [Security.AccessControl.RegistryRights]::SetValue)
+            if (!$probe) { throw 'Fresh SetValue access did not recover after removing the fixture rule.' }
+            $probe.Dispose()
+            if ($actualAcl -cne $savedAcl) {
+                $splitBefore = $savedAcl.IndexOf('(')
+                $splitAfter = $actualAcl.IndexOf('(')
+                Add-Observation 'acl-comparison' ([ordered]@{ originalControl=$savedAcl.Substring(0,$splitBefore); restoredControl=$actualAcl.Substring(0,$splitAfter); originalRules=$originalRules; restoredRules=$restored.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]).Count; identicalRuleSequence=($savedAcl.Substring($splitBefore) -ceq $actualAcl.Substring($splitAfter)) })
+                throw 'The private registry ACL did not restore exactly.'
+            }
             Add-Observation 'acl-restored' 'Restored the original access descriptor and verified equality'
         }
     } catch { $report.result = 'failed'; throw }
