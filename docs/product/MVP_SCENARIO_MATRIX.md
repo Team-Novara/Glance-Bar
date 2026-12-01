@@ -52,7 +52,7 @@ The bar shows an active focus/work session and offers a way to end it.
 | Aspect | Definition |
 |---|---|
 | **Source** | Windows Focus Assist, the observed quiet-mode setting in a Linux validation build, or a showcase fixture. |
-| **Display** | The native card shows focus status, the observed profile when present, and a health badge. A quiet-mode boolean supplies no duration or progress. The Stop action appears only when the native observation explicitly reports that control is supported. |
+| **Display** | The native card shows focus status, the observed profile when present, and a health badge. A quiet-mode boolean supplies no duration or progress. On Windows a readable, write-protected QuietHours setting still displays Focus. Stop is available only when the native reader recognizes the setting and has write access. |
 | **Expiry** | The active focus state remains visible while a session is active. An active-to-inactive transition may show a neutral **"Focus session ended"** card for a bounded window, then the bar returns to the next useful state. |
 | **Actions** | Stop session only while the observation is active and controllable. No action is shown after completion or when the provider is observation-only. |
 | **Fallback** | When the focus provider is unavailable or unsupported, it reports that capability fact and does not invent an active session. If a supported Stop action fails, the bar shows a **"Couldn't stop focus session"** message while retaining the last good active state. |
