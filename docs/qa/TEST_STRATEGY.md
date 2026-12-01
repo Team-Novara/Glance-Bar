@@ -13,6 +13,10 @@
 - `src/features/desktop`: templates, hooks, settings, and provider-status UI.
 - `scripts/qa-showcase-interactions.mjs`: showcase interaction checks.
 
+## Windows keyboard recall
+
+The Windows candidate workflow installs its published NSIS artifact on a fresh runner. The keyboard observer verifies Resident through WebView2 accessibility, closes the window, and sends F8 followed by Alt+Shift+Space through the Windows input system. F8 must leave the window hidden. The recall chord must bring back Resident on the original HWND and PID. The existing smoke then uninstalls the application. [Keyboard observer](../../scripts/observe-windows-keyboard-recall.ps1)
+
 ## Change requirements
 
 - Provider, runtime, resolver, or scheduler changes require focused unit tests.

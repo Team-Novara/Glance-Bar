@@ -8,6 +8,7 @@ param(
     [switch]$ClipboardValidation,
     [string]$MediaObserver,
     [switch]$FocusValidation,
+    [switch]$KeyboardRecall,
     [ValidateRange(0, 360)][int]$SoakMinutes = 0
 )
 $ErrorActionPreference = 'Stop'
@@ -126,6 +127,10 @@ try {
             }
         }
         Record "Installed app.exe (PID $($app.Id)) stayed running for ten seconds. Observed a Glance Bar main window: $sawWindow."
+        if ($KeyboardRecall) {
+            $result = & "$PSScriptRoot/observe-windows-keyboard-recall.ps1" -ProductId $app.Id
+            Record $result
+        }
         if ($FocusValidation) {
             if (!$sawWindow) { throw 'An installed WebView2 window is required to observe Focus.' }
             & powershell.exe -NoProfile -NonInteractive -File "$PSScriptRoot/observe-windows-focus-card.ps1" -ProductId $app.Id -CandidateCommit $CandidateCommit -InstallerSha256 $digest

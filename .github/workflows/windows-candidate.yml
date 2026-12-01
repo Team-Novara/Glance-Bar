@@ -100,7 +100,7 @@ jobs:
           path: output/downloaded-candidate
       - name: Install, launch and uninstall the published candidate
         shell: pwsh
-        run: ./scripts/windows-installer-smoke.ps1
+        run: ./scripts/windows-installer-smoke.ps1 -KeyboardRecall
       - uses: actions/upload-artifact@v4
         if: always()
         with:

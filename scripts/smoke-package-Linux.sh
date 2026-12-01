@@ -44,6 +44,12 @@ if [[ ${1:-} == --desktop ]]; then
     panel_pid=$!
     gdbus wait --session --timeout=20 org.kde.StatusNotifierWatcher || { cat "$XDG_RUNTIME_DIR/panel.log" >&2; exit 1; }
   fi
+  if [[ ${GLANCE_TEST_MISSING_SPACE:-0} == 1 ]]; then
+    # This private Xvfb server starts with the standard X11 keyboard layout.
+    mapfile -t space_codes < <(xmodmap -pke | awk '$1 == "keycode" { for (i=4; i<=NF; ++i) if ($i=="space") { print $2; break } }')
+    ((${#space_codes[@]} > 0))
+    for code in "${space_codes[@]}"; do xmodmap -e "keycode $code ="; done
+  fi
   gio launch "$desktop"
   for ((i=0; i<45; i++)); do
     kill -0 "$wm_pid"
@@ -126,7 +132,14 @@ if ! bwrap --ro-bind / / --unshare-user /usr/bin/true >/dev/null 2>&1; then
   echo "WebKit sandbox disabled for this isolated smoke process: user namespace probe failed."
 fi
 mkdir -p "$state/home"
-env HOME="$state/home" xvfb-run -a --server-args="-screen 0 1280x800x24" dbus-run-session -- bash "$0" --desktop
+run_private_desktop() {
+  env HOME="$state/home" GLANCE_TEST_MISSING_SPACE="$1" xvfb-run -a --server-args="-screen 0 1280x800x24" \
+    dbus-run-session -- bash "$0" --desktop
+}
+run_private_desktop 0
+if [[ ${MPRIS_VALIDATION:-0} == 0 ]]; then
+  run_private_desktop 1
+fi
 if [[ ${DESKTOP_PREVIEW:-0} == 1 ]]; then
   "$(dirname "$0")/test-linux-x11-window.sh" "$executable"
 fi

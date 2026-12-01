@@ -21,7 +21,7 @@ use tauri::{Emitter, Manager, WindowEvent};
 #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "linux")))]
 use tauri_plugin_autostart::MacosLauncher;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
-use tauri_plugin_global_shortcut::ShortcutState;
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 // ---------------------------------------------------------------------------
 // Constants (kept in lib.rs as crate-wide singletons).
@@ -369,20 +369,25 @@ pub fn run() {
             app.handle().plugin(tauri_plugin_opener::init())?;
 
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
-            app.handle().plugin(
-                tauri_plugin_global_shortcut::Builder::new()
-                    .with_shortcut(GLOBAL_SHORTCUT_RECALL)?
-                    .with_handler(|app, shortcut, event| {
-                        if event.state == ShortcutState::Pressed
-                            && shortcut
-                                .to_string()
-                                .eq_ignore_ascii_case(GLOBAL_SHORTCUT_RECALL)
-                        {
-                            reveal_status_center_window(app);
-                        }
-                    })
-                    .build(),
-            )?;
+            {
+                app.handle()
+                    .plugin(tauri_plugin_global_shortcut::Builder::new().build())?;
+                let registration =
+                    app.global_shortcut()
+                        .on_shortcut(GLOBAL_SHORTCUT_RECALL, |app, _, event| {
+                            if event.state == ShortcutState::Pressed {
+                                reveal_status_center_window(app);
+                            }
+                        });
+                #[cfg(target_os = "linux")]
+                if registration.is_err() {
+                    // A session can reserve the chord or have no Space mapping.
+                    // The window and its tray remain usable in that session.
+                    log::warn!("The global recall shortcut is unavailable in this desktop session");
+                }
+                #[cfg(not(target_os = "linux"))]
+                registration?;
+            }
 
             #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "linux")))]
             app.handle().plugin(tauri_plugin_autostart::init(
