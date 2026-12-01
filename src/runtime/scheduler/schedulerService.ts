@@ -128,7 +128,6 @@ export function createSchedulerService() {
     const activeKinds = filterKnownKinds(dedupeKindsOrEmpty(state.activeKinds));
     const activeAvailableKinds = activeKinds.filter((kind) => availableKinds.includes(kind));
 
-
     if (
       state.preferredKind &&
       availableKinds.includes(state.preferredKind) &&
