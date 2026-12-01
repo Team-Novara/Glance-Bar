@@ -189,6 +189,8 @@ When more than one state is active at the same time, the bar shows the **highest
 
 **Clipboard walkthrough on Windows.** With the bar closed, copy sample text, then start the bar and leave it idle. It should stay on Resident. Copy a sample URL while no higher-priority status is active. The bar should show “Copied.” After about three seconds copy the same URL again. The notice should expire about five seconds after that second observation. Clear the clipboard or copy an image and confirm the bar stays quiet. Record the timing and candidate commit in the report.
 
+The [hosted Windows walkthrough](../../.github/workflows/windows-focus-validation.yml) runs this sequence on the frozen installer in a disposable desktop. Its receipt records the candidate identity, visible card transitions and time from the repeated copy to Resident.
+
 ### 4.2 How conflicts resolve
 
 The live scheduler reevaluates when observations or selections change and on its 250ms heartbeat.
