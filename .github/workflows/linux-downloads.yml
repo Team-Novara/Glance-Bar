@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/linux-downloads.yml"
       - "scripts/test-linux-downloads.mjs"
+      - "scripts/test-browser-downloads.mjs"
       - "scripts/fixtures/firefox-downloads.mjs"
       - "src-tauri/Cargo.*"
       - "src-tauri/src/monitoring/downloads.rs"

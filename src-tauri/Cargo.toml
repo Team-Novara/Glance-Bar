@@ -13,6 +13,7 @@ default-run = "app"
 
 [features]
 linux-downloads-validation = ["dep:dirs"]
+macos-downloads-validation = ["objc2-foundation/NSPathUtilities"]
 linux-mpris-validation = []
 linux-focus-validation = []
 linux-x11-window-validation = []
