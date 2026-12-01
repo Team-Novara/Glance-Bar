@@ -388,7 +388,7 @@ function deriveStateOverrides(hubState: HubStoreState): Partial<DesktopStatusSta
     }
   }
 
-  // --- Download (mock/fixture) ---
+  // Download observations and showcase fixtures both arrive as tasks.
   const downloadTask = hubState.tasks.find((task) => task.type === "download");
   if (downloadTask) {
     overrides.download = snapshotDownloadTask(downloadTask);

@@ -15,7 +15,7 @@ Every source, whether mock or native-backed, follows this path. A provider does 
 
 ## Event bus
 
-`createHubEventBus` stores immutable event snapshots, replaces events by id, expires stale entries, and notifies subscribers. The provider adapter isolates one failed publish from unrelated events in the same batch.
+`createHubEventBus` stores immutable event snapshots, replaces events by id, expires stale entries, and notifies subscribers. The desktop subscribes with `expireInRealTime` and passes the full active snapshot, including tasks, to aggregation. While that subscription is active, the bus discards expired observations on mutation and also wakes at the nearest deadline. Unsubscribing the last live consumer cancels the timer. The provider adapter isolates one failed publish from unrelated events in the same batch.
 
 System-performance observations use a stable logical event id. Each poll
 replaces the previous Resident sample and carries bounded quality/code facts;

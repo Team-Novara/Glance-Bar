@@ -109,28 +109,18 @@ export function useDesktopStatusRuntime(
   }, []);
 
   useEffect(() => {
-    const unsubscribeBus = bus.subscribe((busState) => {
-      // Provider health can change asynchronously (for example when a native
-      // listener registration fails), so refresh the registry snapshot on the
-      // same event boundary that drives the UI. This keeps diagnostics and the
-      // provider status panel aligned with the latest observation.
-      refreshProviderRecords();
-      recordDiagnosticEvents(busState.events);
-      setHubState((prev) => ({
-        ...prev,
-        clipboard: busState.clipboard ?? prev.clipboard,
-        focus: busState.focus ?? prev.focus,
-        // System samples are freshness-bound. Preserve clipboard/focus
-        // snapshots for their event semantics, but clear resident metrics
-        // when the bus no longer has an active system observation so a
-        // failed/stopped poll cannot remain live indefinitely.
-        systemPerformance: busState.systemPerformance,
-        // The bus emits a complete active snapshot. Replacing it (rather
-        // than merging into the previous React state) is essential for
-        // expiry: a system sample that is no longer active must disappear.
-        events: busState.events,
-      }));
-    });
+    const unsubscribeBus = bus.subscribe(
+      (busState) => {
+        // Provider health can change asynchronously (for example when a native
+        // listener registration fails), so refresh the registry snapshot on the
+        // same event boundary that drives the UI. This keeps diagnostics and the
+        // provider status panel aligned with the latest observation.
+        refreshProviderRecords();
+        recordDiagnosticEvents(busState.events);
+        setHubState(busState);
+      },
+      { expireInRealTime: true },
+    );
 
     const unsubscribeScheduler = scheduler.subscribe((decision) => {
       setScheduledKind(decision.kind);
