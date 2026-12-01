@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import CoreGraphics
 import Foundation
 import Darwin
@@ -20,8 +21,11 @@ func bounds(_ window: [String: Any]) -> CGRect? {
     return CGRect(x: x, y: y, width: width, height: height)
 }
 
-func hasVisibleWindow(_ app: NSRunningApplication) -> Bool {
-    windows(of: app.processIdentifier).compactMap(bounds).contains { $0.width >= 100 && $0.height >= 30 }
+func isCompactBar(_ window: [String: Any]) -> Bool {
+    guard let frame = bounds(window) else { return false }
+    // The package starts with the 303 x 64 point borderless main window.
+    // An AppKit menu or tooltip can be wider than the status item itself.
+    return abs(frame.width - 303) <= 1 && abs(frame.height - 64) <= 1
 }
 
 func log(_ message: String) {
@@ -39,9 +43,14 @@ func requireWindow(_ app: NSRunningApplication, visible: Bool) async throws {
     var consecutive = 0
     for poll in 0..<90 {
         guard isRunning(app.processIdentifier) else { throw SmokeFailure("The installed process exited during the window check.") }
-        let observed = hasVisibleWindow(app)
+        let owned = windows(of: app.processIdentifier)
+        let observed = owned.contains(where: isCompactBar)
         if poll % 20 == 0 {
-            log("Window poll pid=\(app.processIdentifier) desiredVisible=\(visible) observedVisible=\(observed) ownedOnscreen=\(windows(of: app.processIdentifier).count) appKitFinished=\(app.isFinishedLaunching) appKitTerminated=\(app.isTerminated)")
+            let geometry = owned.compactMap { window -> String? in
+                guard let frame = bounds(window), let level = window[kCGWindowLayer as String] as? NSNumber else { return nil }
+                return "\(Int(frame.width))x\(Int(frame.height))@\(level)"
+            }.joined(separator: ",")
+            log("Window poll pid=\(app.processIdentifier) desiredVisible=\(visible) observedVisible=\(observed) ownedGeometry=\(geometry) appKitFinished=\(app.isFinishedLaunching) appKitTerminated=\(app.isTerminated)")
         }
         consecutive = observed == visible ? consecutive + 1 : 0
         if consecutive >= (visible ? 7 : 17) { return }
@@ -74,8 +83,8 @@ func openBundle(_ bundle: URL, newInstance: Bool, login: Bool = false) async thr
 
 // A menu-bar status item is sometimes owned by Control Center. Only post to the
 // test process when WindowServer exposes a unique status item owned by that PID.
-func clickOwnMenuBarItem(_ app: NSRunningApplication) -> Bool {
-    guard CGPreflightPostEventAccess() else { return false }
+func clickOwnMenuBarItem(_ app: NSRunningApplication) async throws -> Bool {
+    guard CGPreflightPostEventAccess(), AXIsProcessTrusted() else { return false }
     let level = Int(CGWindowLevelForKey(.statusWindow))
     let items = windows(of: app.processIdentifier).filter {
         ($0[kCGWindowLayer as String] as? NSNumber)?.intValue == level
@@ -84,10 +93,22 @@ func clickOwnMenuBarItem(_ app: NSRunningApplication) -> Bool {
     }
     guard items.count == 1 else { return false }
     let point = CGPoint(x: items[0].midX, y: items[0].midY)
+    // A targeted CGEvent bypasses WindowServer's normal window hit test.
+    // Confirm the hit is the test installation's real accessible menu bar item
+    // before putting an ordinary mouse click through the HID event tap.
+    var element: AXUIElement?
+    guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &element) == .success,
+          let item = element else { return false }
+    var owner: pid_t = 0
+    var role: CFTypeRef?
+    guard AXUIElementGetPid(item, &owner) == .success, owner == app.processIdentifier,
+          AXUIElementCopyAttributeValue(item, kAXRoleAttribute as CFString, &role) == .success,
+          role as? String == kAXMenuBarItemRole as String else { return false }
     guard let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left),
           let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left) else { return false }
-    down.postToPid(app.processIdentifier)
-    up.postToPid(app.processIdentifier)
+    down.post(tap: .cghidEventTap)
+    try await Task.sleep(nanoseconds: 100_000_000)
+    up.post(tap: .cghidEventTap)
     return true
 }
 
@@ -148,17 +169,17 @@ func validate(_ bundle: URL, login: Bool) async throws {
     do {
         try await requireWindow(app, visible: !login)
         if login {
-            print("Login launch with --minimized kept the compact window hidden.")
+            log("Login launch with --minimized kept the compact window hidden.")
             try await verifyFinderRecall(app, bundle: bundle)
-        } else {
-            print("Launch Services opened the compact window in the installed Glance Bar bundle.")
-            if clickOwnMenuBarItem(app) {
+            if try await clickOwnMenuBarItem(app) {
                 try await requireWindow(app, visible: false)
-                print("A click on the installed process's menu-bar item hid the compact window.")
+                log("A click on the installed process's menu-bar item hid the compact window.")
                 try await verifyFinderRecall(app, bundle: bundle)
             } else {
-                print("Menu-bar click pending: event-post access or a unique process-owned status item was unavailable.")
+                log("Menu-bar click pending: cannot verify event access and a menu-bar item hit owned by this process.")
             }
+        } else {
+            log("Launch Services opened the compact window in the installed Glance Bar bundle.")
         }
     } catch let observationError {
         log("Window observation failed: " + observationError.localizedDescription)
