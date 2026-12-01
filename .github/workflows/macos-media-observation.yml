@@ -3,7 +3,7 @@ name: macOS public media observation
 on:
   workflow_dispatch:
   push:
-    branches: ["platform-build/**"]
+    branches: ["platform-build/**", "!platform-build/linux-desktop-preview/**"]
   pull_request:
     paths:
       - ".github/workflows/macos-media-observation.yml"
