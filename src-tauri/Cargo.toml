@@ -12,9 +12,9 @@ default-run = "app"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [features]
+linux-x11-window-validation = []
 linux-mpris-validation = []
 linux-focus-validation = []
-linux-x11-window-validation = []
 macos-window-check = []
 
 [[example]]
