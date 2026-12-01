@@ -21,7 +21,15 @@ func hasVisibleWindow(pid: pid_t) -> Bool {
 let bundle = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true).resolvingSymlinksInPath()
 let configuration = NSWorkspace.OpenConfiguration()
 configuration.createsNewApplicationInstance = true
-let app = try await NSWorkspace.shared.openApplication(at: bundle, configuration: configuration)
+let app: NSRunningApplication = try await withCheckedThrowingContinuation { continuation in
+    NSWorkspace.shared.openApplication(at: bundle, configuration: configuration) { launched, error in
+        if let launched = launched {
+            continuation.resume(returning: launched)
+        } else {
+            continuation.resume(throwing: error ?? CocoaError(.executableLoad))
+        }
+    }
+}
 guard app.bundleURL?.resolvingSymlinksInPath().path == bundle.path else {
     fail("Launch Services returned a different installation.")
 }
