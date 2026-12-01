@@ -1,0 +1,56 @@
+name: Replay an installed Mac download card from its verified archive
+on:
+  push:
+    branches: [mac-replay/download-card-same-archive]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  same-archive:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      MAC_DOWNLOADS_VALIDATION: "1"
+      GLANCE_CHROMIUM: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+      GLANCE_FIREFOX: /Applications/Firefox.app/Contents/MacOS/firefox
+      ARCHIVE: Glance-Bar-arm64-downloads-validation.app.zip
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 9d74f563ab118a6cb3307dddee96d09e35c4aab6
+      - name: Check the observer and runner
+        run: |
+          test "$(uname -m)" = arm64
+          xcrun swiftc -parse-as-library -typecheck scripts/observe-macos-download-card.swift
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 46706782098
+          artifact-ids: 15525589136
+          merge-multiple: true
+          path: output/downloaded
+      - name: Verify the exact original package
+        working-directory: output/downloaded
+        run: |
+          test "$(cat commit.txt)" = e2b3d9e0375e7fdb39354dfddd6d8993f00633fa
+          test "$(cat feature.txt)" = macos-downloads-validation
+          echo "d08e24f37c61271aa4fea3d859b0ff55db6a2c6683192f52c3ab328e3b6d655f  $ARCHIVE" | shasum -a 256 --check
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Observe the installed bundle under real Chrome and Firefox
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/smoke-package-macOS.sh "output/downloaded/$ARCHIVE" 2>&1 | tee output/replay.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-arm64-replayed-download-cards
+          path: output/replay.log
