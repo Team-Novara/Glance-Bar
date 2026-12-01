@@ -1,0 +1,41 @@
+name: Replay the published Ubuntu preview with two media players
+on:
+  push:
+    branches: ["validation/installed-mpris-handoff"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  observe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46697184972
+          artifact-ids: 15515395417
+          merge-multiple: true
+          path: output/downloaded
+      - name: Check immutable package identity
+        working-directory: output/downloaded
+        run: |
+          grep -Fx '47cc97601d4daa7419f1971f0d53599729845758' commit.txt
+          grep -Fx '27e157a6d5650dd11194140e0fb2382d18c0b120d63b792c2d57b9f35df3eba2  Glance Bar_1.0.0-desktop-preview_amd64.deb' SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - name: Install X11, AT-SPI and stock media tools
+        run: |
+          sudo apt-get -o Acquire::Retries=2 update
+          bash scripts/install-ubuntu-media-tools.sh libwebkit2gtk-4.1-0 libayatana-appindicator3-1 bubblewrap dbus-x11 openbox xdotool xvfb xauth at-spi2-core gir1.2-atspi-2.0 python3-gi gsettings-desktop-schemas
+      - name: APT-install the preview, exercise track changes and handoff, then purge
+        env:
+          MPRIS_VALIDATION: "1"
+        run: bash scripts/smoke-package-Linux.sh 'output/downloaded/Glance Bar_1.0.0-desktop-preview_amd64.deb' 2>&1 | tee output/installed-media.log
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installed-media-handoff-47cc976
+          path: output/installed-media.log
+          if-no-files-found: ignore
