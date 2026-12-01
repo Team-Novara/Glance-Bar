@@ -15,7 +15,7 @@ $events = [Collections.Generic.List[object]]::new()
 $report = [ordered]@{
     result = 'failed'; commit = $CandidateCommit; installerSha256 = $InstallerSha256
     windows = "$($os.Caption) $($os.Version).$revision $($os.OSArchitecture)"; productPid = $ProductId
-    source = 'HKCU QuietHours/NFPEnabled registry fixture'; observations = $events
+    source = 'Development #151 actual HKCU QuietHours/NFPEnabled with a test-owned deny-SetValue ACL'; observations = $events
 }
 
 function Add-Observation([string]$phase, $value) {
@@ -64,7 +64,7 @@ function Wait-Card([string]$phase, [long]$completionSince = -1) {
                 if ($view.Ended -and !$view.Resident) { $lastCompletion = $timer.ElapsedMilliseconds }
             }
             $matches = switch ($phase) {
-                'active' { $view.Focus -and !$view.Resident -and !$view.Ended -and $count -eq 1 -and $view.StopButtons[0].Current.IsEnabled }
+                'active' { $view.Focus -and !$view.Resident -and !$view.Ended -and $count -eq 0 }
                 'completion' { $view.Ended -and !$view.Resident -and $count -eq 0 }
                 'resident' { $view.Resident -and !$view.Focus -and !$view.Ended -and $count -eq 0 }
             }
@@ -88,28 +88,71 @@ function Wait-Card([string]$phase, [long]$completionSince = -1) {
     throw "Timed out waiting for $phase in the product WebView2 window (document=$($view.Document), resident=$($view.Resident), focus=$($view.Focus), completion=$($view.Ended), stopButtons=$($view.StopButtons.Count))."
 }
 
+$aclKey = $null
+$writer = $null
+$savedAcl = $null
+$restricted = $false
+$aclSection = [Security.AccessControl.AccessControlSections]::Access
+function Confirm-DeniedWriter {
+    $probe = $null
+    try {
+        $probe = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($FocusRegistryPath, [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, [Security.AccessControl.RegistryRights]::SetValue)
+    } catch [UnauthorizedAccessException] { return }
+      catch [System.Security.SecurityException] { return }
+    finally { if ($probe) { $probe.Dispose() } }
+    throw 'A fresh request for SetValue was not denied.'
+}
+
 try {
     if ((Get-FocusRegistrySnapshot).HadValue) { throw 'NFPEnabled must be missing at the initial observation.' }
     Add-Observation 'unavailable-source' 'NFPEnabled absent'
     $null = Wait-Card resident
-    $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($FocusRegistryPath)
-    try { $key.SetValue($FocusValueName, 1, [Microsoft.Win32.RegistryValueKind]::DWord) } finally { $key.Dispose() }
-    Add-Observation 'source-active' 'Set NFPEnabled DWORD 1'
-    $active = Wait-Card active
-    $action = $active.StopButtons[0].GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
-    $action.Invoke()
-    Add-Observation 'stop-invoked' 'Invoked the enabled Stop session button'
-    $deadline = [Diagnostics.Stopwatch]::StartNew()
-    do {
-        $source = Get-FocusRegistrySnapshot
-        if ($source.HadValue -and $source.Kind -eq [Microsoft.Win32.RegistryValueKind]::DWord -and $source.Value -eq 0) { break }
-        if ($deadline.Elapsed.TotalSeconds -ge 6) { throw 'Invoking Stop did not write DWORD zero to NFPEnabled.' }
-        Start-Sleep -Milliseconds 75
-    } while ($true)
-    Add-Observation 'stopped-source' 'Observed NFPEnabled DWORD 0'
+    # Hold a fixture writer before applying the policy. The product opens its own handle.
+    $writer = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($FocusRegistryPath)
+    $rights = [Security.AccessControl.RegistryRights]::ReadPermissions -bor [Security.AccessControl.RegistryRights]::ChangePermissions
+    $aclKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($FocusRegistryPath, [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, $rights)
+    $acl = $aclKey.GetAccessControl($aclSection)
+    $savedAcl = $acl.GetSecurityDescriptorSddlForm($aclSection)
+    $deny = [Security.AccessControl.RegistryAccessRule]::new([Security.Principal.WindowsIdentity]::GetCurrent().User, [Security.AccessControl.RegistryRights]::SetValue, [Security.AccessControl.AccessControlType]::Deny)
+    $acl.AddAccessRule($deny)
+    $aclKey.SetAccessControl($acl)
+    $restricted = $true
+    Confirm-DeniedWriter
+    $writer.SetValue($FocusValueName, 1, [Microsoft.Win32.RegistryValueKind]::DWord)
+    $source = Get-FocusRegistrySnapshot
+    if (!$source.HadValue -or $source.Value -ne 1 -or $source.Kind -ne [Microsoft.Win32.RegistryValueKind]::DWord) { throw 'The actual active source was not readable.' }
+    Add-Observation 'source-readonly' 'Fresh SetValue access denied; fresh read returned DWORD 1'
+    $null = Wait-Card active
+    $stable = [Diagnostics.Stopwatch]::StartNew()
+    $samples = 0
+    while ($stable.Elapsed.TotalSeconds -lt 5) {
+        $view = Read-FocusView
+        if (!$view.Document -or !$view.Focus -or $view.Resident -or $view.Ended -or $view.StopButtons.Count) { throw 'Read-only Focus lost its card or exposed a Stop button.' }
+        $samples++
+        Start-Sleep -Milliseconds 180
+    }
+    Add-Observation 'read-only-card-stable' ([ordered]@{ sampledMs=$stable.ElapsedMilliseconds; samples=$samples; stopButtons=0 })
+    Confirm-DeniedWriter
+    $writer.SetValue($FocusValueName, 0, [Microsoft.Win32.RegistryValueKind]::DWord)
+    $source = Get-FocusRegistrySnapshot
+    if (!$source.HadValue -or $source.Value -ne 0 -or $source.Kind -ne [Microsoft.Win32.RegistryValueKind]::DWord) { throw 'The external source did not end.' }
+    Add-Observation 'source-ended-externally' 'The pre-existing test writer set DWORD 0; fresh SetValue access remained denied'
     $null = Wait-Card completion
     $null = Wait-Card resident -completionSince $timer.ElapsedMilliseconds
     $report.result = 'passed'
 } finally {
-    $report | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath output/windows-focus-desktop.json -Encoding utf8
+    try {
+        if ($restricted) {
+            $restoreAcl = $aclKey.GetAccessControl($aclSection)
+            $restoreAcl.SetSecurityDescriptorSddlForm($savedAcl, $aclSection)
+            $aclKey.SetAccessControl($restoreAcl)
+            if ($aclKey.GetAccessControl($aclSection).GetSecurityDescriptorSddlForm($aclSection) -cne $savedAcl) { throw 'The private registry ACL did not restore exactly.' }
+            Add-Observation 'acl-restored' 'Restored the original access descriptor and verified equality'
+        }
+    } catch { $report.result = 'failed'; throw }
+    finally {
+        if ($writer) { $writer.Dispose() }
+        if ($aclKey) { $aclKey.Dispose() }
+        $report | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath output/windows-readonly-focus-desktop.json -Encoding utf8
+    }
 }

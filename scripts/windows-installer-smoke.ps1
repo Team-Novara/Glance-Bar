@@ -119,7 +119,7 @@ try {
             if (!$sawWindow) { throw 'An installed WebView2 window is required to observe Focus.' }
             & powershell.exe -NoProfile -NonInteractive -File "$PSScriptRoot/observe-windows-focus-card.ps1" -ProductId $app.Id -CandidateCommit $CandidateCommit -InstallerSha256 $digest
             if ($LASTEXITCODE -ne 0) { throw 'Installed Windows Focus validation failed.' }
-            Record 'Observed unavailable source and Resident, active Focus, Stop writing DWORD zero, timed completion and return to Resident.'
+            Record 'Observed read-only Focus with no Stop, external source end under the deny rule, timed completion, restored access descriptor and Resident.'
         }
         if ($MediaObserver) {
             if (!$sawWindow) { throw 'An installed product window is required to observe media.' }
