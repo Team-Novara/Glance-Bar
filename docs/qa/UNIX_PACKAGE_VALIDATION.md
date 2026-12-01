@@ -17,6 +17,23 @@ The additional `package-x86_64-unknown-linux-gnu-mpris-validation-<commit>-attem
 
 The validation job opens the installed desktop entry on its own session bus, verifies the initial Resident card, plays a generated tagged FLAC with VLC and confirms the title through MPRIS. It reads the installed WebKit view through AT-SPI to check the title, artist and absence of playback buttons. After VLC exits, the Resident metrics must stay visible beyond the normal eight-second rotation. The associated smoke artifact contains the results. Physical Linux desktop and player coverage remains in the [platform checklist](../plans/STAGE6_CROSS_PLATFORM_DESIGN.md).
 
+## Combined Ubuntu x64 desktop preview
+
+To build only the combined preview, enable **Build only the four-feature Ubuntu x64 desktop preview** in the manual workflow, or push the integrated revision to `platform-build/linux-desktop-preview/<name>`. The default workflow continues to build the standard Ubuntu and Apple Silicon packages and the media-only Ubuntu validation package.
+
+Download `package-x86_64-unknown-linux-gnu-desktop-preview-<commit>-attempt<N>`. Check `commit.txt`, run `sha256sum --check SHA256SUMS` in the extracted directory and inspect `feature.txt`. The Debian version ends in `-desktop-preview`. The package uses the existing `glance-bar` name and desktop launcher, so install it on a clean test machine.
+
+The four features and the tests against the downloaded and installed executable are:
+
+| Feature | Observable behavior |
+|---|---|
+| `linux-mpris-validation` | A real VLC session displays its title and artist without transport controls. Resident returns after VLC exits. |
+| `linux-focus-validation` | Changing the private GNOME notification-banners preference displays active and ended Focus cards, followed by Resident. |
+| `linux-downloads-validation` | Chromium downloads from a private loopback server into the configured XDG directory. The bar reports activity and an unknown outcome when the transfer ends, then returns to Resident. |
+| `linux-x11-window-validation` | The installed bar and a second GTK window exercise real Settings, relative stacking, and foreground fullscreen transitions on Openbox/Xvfb. |
+
+A physical desktop test still needs GNOME or KDE session behavior, XWayland stacking, multi-display operation, and reboot/login. Native Wayland window policy stays unavailable. Standard distributions keep their default features.
+
 ## Verified integration packages · 2026-12-01
 
 All three files below came from integration commit `cf95fa3ed539cc331445c4fb074502df6be12992`. Each checksum covers the installable file inside its GitHub Actions artifact. GitHub lists these artifacts through March 1, 2027. [Build record](https://github.com/Team-Novara/Glance-Bar/actions/runs/46677550538)
