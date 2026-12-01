@@ -4,7 +4,8 @@ param(
     [string]$InstallerSha256,
     [string]$InstallerName,
     [ValidateSet('chrome', 'msedge', 'firefox')][string]$DownloadBrowser,
-    [ValidateSet('after-launch', 'at-launch')][string]$DownloadTiming = 'after-launch'
+    [ValidateSet('after-launch', 'at-launch')][string]$DownloadTiming = 'after-launch',
+    [string]$MediaObserver
 )
 $ErrorActionPreference = 'Stop'
 if ($DownloadTiming -eq 'at-launch' -and !$DownloadBrowser) { throw 'Startup validation requires a browser.' }
@@ -101,6 +102,13 @@ try {
             }
         }
         Record "Installed app.exe (PID $($app.Id)) stayed running for ten seconds. Observed a Glance Bar main window: $sawWindow."
+        if ($MediaObserver) {
+            if (!$sawWindow) { throw 'An installed product window is required to observe media.' }
+            node scripts/windows-media-players.mjs $app.Id $MediaObserver $CandidateCommit $digest | Tee-Object -FilePath output/windows-media-transcript.txt
+            if ($LASTEXITCODE -ne 0) { throw 'Two-player Windows media validation failed.' }
+            $media = Get-Content -Raw -LiteralPath output/windows-media-players.json | ConvertFrom-Json
+            Record "Installed Windows media validation result: $($media.result)."
+        }
         if ($DownloadBrowser) {
             if (!$sawWindow) { throw 'An installed product window is required to observe downloads.' }
             if ($staged) {
