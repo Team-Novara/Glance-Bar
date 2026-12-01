@@ -5,7 +5,7 @@
     "disabled": "当前已关闭"
   },
   "shell": {
-    "ariaLabel": "Cober Windows 状态中心"
+    "ariaLabel": "Glance Bar 状态中心"
   },
   "template": {
     "resident": {
@@ -137,8 +137,8 @@
         "inactiveLabel": "可自由拖拉"
       },
       "autostart": {
-        "title": "开机自启",
-        "description": "系统启动时自动运行状态中心。"
+        "title": "登录时启动",
+        "description": "登录系统时自动打开 Glance Bar。"
       }
     },
     "actions": {
@@ -147,7 +147,7 @@
       "openNativeSettings": "打开原生设置入口",
       "recallStatusCenter": "召回状态中心",
       "quickPanelTitle": "快捷控制",
-      "quickPanelDescription": "象 Windows 11 状态中心一样快速调整当前窗口行为。"
+      "quickPanelDescription": "调整状态栏窗口的行为。"
     },
     "language": {
       "title": "语言",
