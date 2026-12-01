@@ -5,7 +5,7 @@
     "disabled": "Disabled"
   },
   "shell": {
-    "ariaLabel": "Cober Windows Status Center"
+    "ariaLabel": "Glance Bar status center"
   },
   "template": {
     "resident": {
@@ -137,8 +137,8 @@
         "inactiveLabel": "Free to drag"
       },
       "autostart": {
-        "title": "Start with Windows",
-        "description": "Automatically launch the status center on system startup."
+        "title": "Start at login",
+        "description": "Open Glance Bar when you sign in."
       }
     },
     "actions": {
@@ -147,7 +147,7 @@
       "openNativeSettings": "Open Native Settings",
       "recallStatusCenter": "Recall Status Center",
       "quickPanelTitle": "Quick Controls",
-      "quickPanelDescription": "Quickly adjust current window behavior like the Windows 11 status center."
+      "quickPanelDescription": "Adjust how the status bar window behaves."
     },
     "language": {
       "title": "Language",
@@ -196,8 +196,7 @@
     "focusSessionEnded": "Focus session ended",
     "focusSessionEndedDetail": "The session is no longer active",
     "doNotDisturb": "Do not disturb",
-    "profileModeEnabled": "{{profile}} mode enabled",
-    "focusAssistEnabled": "Focus Assist enabled"
+    "profileModeEnabled": "{{profile}} mode enabled"
   },
   "diagnostics": {
     "live": "Live",
@@ -222,7 +221,7 @@
     "controlFailed": "Couldn't control playback"
   },
   "notFound": {
-    "title": "Cober page not found",
+    "title": "Page not found",
     "openDesktop": "Open /desktop"
   },
   "focus": {
