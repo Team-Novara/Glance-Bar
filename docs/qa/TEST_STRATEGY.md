@@ -48,4 +48,4 @@ cargo build --locked --manifest-path src-tauri/Cargo.toml --features linux-x11-w
 scripts/test-linux-x11-window.sh src-tauri/target/debug/app
 ```
 
-The script starts a private Xvfb display, Openbox, the real Glance Bar webview, and a second GTK window. It activates the bar's native menu and reads both EWMH state and client stacking order. Active fullscreen, exit, and the disabled avoidance setting are checked separately. Physical X11 and XWayland desktop validation remains open.
+The script starts a private Xvfb display, Openbox, the real Glance Bar webview, and a second GTK window. It opens Settings through the bar's native menu, activates the real preference controls, and reads both EWMH state and client stacking order. Active fullscreen, exit, and the disabled avoidance setting are checked separately. Physical X11 and XWayland desktop validation remains open.

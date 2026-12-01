@@ -90,25 +90,25 @@ def find_node(pid, predicate):
     return None
 
 
-def toggle(pid, window, peer, label, key, expected, settings):
-    # A parked bar really is underneath the peer. Reveal its surface before
-    # opening its real context menu, then restore the peer for each assertion.
-    run("xdotool", "windowminimize", peer)
-    wait("Peer minimized to reach the bar", lambda: has_state(peer, "_NET_WM_STATE_HIDDEN"))
+def open_settings(pid, window):
     run("wmctrl", "-ia", window)
     wait("The bar owns input focus", lambda: int(run("xdotool", "getactivewindow")) == int(window, 16))
-    run("xdotool", "key", "Escape")
     run("xdotool", "mousemove", "--window", window, "35", "28", "click", "3")
-    item = wait(f"Opened the product menu with {label}", lambda: find_node(pid, lambda node: (
-        node.get_role() == Atspi.Role.CHECK_MENU_ITEM and node.get_name() == label
+    item = wait("Opened the product context menu", lambda: find_node(pid, lambda node: (
+        node.get_role() == Atspi.Role.MENU_ITEM and node.get_name() == "Open Settings"
         and node.get_state_set().contains(Atspi.StateType.SHOWING))))
     if not Atspi.Action.do_action(item, 0):
-        raise RuntimeError(f"GTK did not activate {label}")
+        raise RuntimeError("GTK did not activate Open Settings")
+
+
+def toggle(pid, label, key, expected, settings):
+    control = wait(f"Located {label} in Settings", lambda: find_node(pid, lambda node: (
+        node.get_name() == label and node.get_role() != Atspi.Role.CHECK_MENU_ITEM
+        and node.get_action_iface() is not None)))
+    if not Atspi.Action.do_action(control, 0):
+        raise RuntimeError(f"The Settings control did not activate {label}")
     wait(f"{label} persisted as {expected}", lambda: settings.exists()
          and json.loads(settings.read_text())[key] is expected)
-    run("xdotool", "key", "Escape")
-    run("wmctrl", "-ia", peer)
-    wait("Peer restored", lambda: not has_state(peer, "_NET_WM_STATE_HIDDEN"))
 
 
 def exercise(binary):
@@ -134,11 +134,6 @@ def exercise(binary):
         wait("Utility window type applied", lambda: "_NET_WM_WINDOW_TYPE_UTILITY" in run(
             "xprop", "-id", overlay, "_NET_WM_WINDOW_TYPE"))
 
-        toggle(app.pid, overlay, peer, "Always Float", "alwaysFloat", False, settings)
-        expect_overlay(overlay, peer, False)
-        toggle(app.pid, overlay, peer, "Always Float", "alwaysFloat", True, settings)
-        expect_overlay(overlay, peer, True)
-
         run("wmctrl", "-ia", peer)
         run("wmctrl", "-ir", peer, "-b", "add,fullscreen")
         wait("The active peer entered fullscreen", lambda: has_state(peer, "_NET_WM_STATE_FULLSCREEN")
@@ -148,10 +143,15 @@ def exercise(binary):
         wait("Peer left fullscreen", lambda: not has_state(peer, "_NET_WM_STATE_FULLSCREEN"))
         expect_overlay(overlay, peer, True)
 
-        toggle(app.pid, overlay, peer, "Avoid Fullscreen", "avoidFullscreen", False, settings)
-        toggle(app.pid, overlay, peer, "Always Float", "alwaysFloat", False, settings)
+        open_settings(app.pid, overlay)
+        toggle(app.pid, "Always Float", "alwaysFloat", False, settings)
         expect_overlay(overlay, peer, False)
-        toggle(app.pid, overlay, peer, "Always Float", "alwaysFloat", True, settings)
+        toggle(app.pid, "Always Float", "alwaysFloat", True, settings)
+        expect_overlay(overlay, peer, True)
+        toggle(app.pid, "Avoid Fullscreen", "avoidFullscreen", False, settings)
+        toggle(app.pid, "Always Float", "alwaysFloat", False, settings)
+        expect_overlay(overlay, peer, False)
+        toggle(app.pid, "Always Float", "alwaysFloat", True, settings)
         expect_overlay(overlay, peer, True)
         run("wmctrl", "-ia", peer)
         run("wmctrl", "-ir", peer, "-b", "add,fullscreen")
