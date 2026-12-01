@@ -86,16 +86,19 @@ func visualLabels(_ pid: pid_t) async throws -> [String] {
     return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
 }
 
-func matches(_ expected: String, labels: [String]) throws -> Bool {
+// Only these public card states enter the transcript. An unexpected filename
+// or an unrelated element's text is never printed.
+func observedCard(_ labels: [String]) throws -> String {
     let view = labels.joined(separator: "\n").lowercased()
     if view.contains("glance-test-") { throw ObservationError("A private fixture filename appeared on the card.") }
-    switch expected {
-    case "resident": return view.contains("cpu") && (view.contains("memory") || view.contains("内存"))
-    case "one": return view.contains("downloading") && !view.contains("2 downloads")
-    case "two": return view.contains("2 downloads")
-    case "ended": return view.contains("download ended") && !view.contains("download complete")
-    default: throw ObservationError("Unknown expected card.")
-    }
+    let compact = view.components(separatedBy: .whitespacesAndNewlines).joined()
+    if view.contains("download complete") || compact.contains("下载已完成") { return "completed" }
+    if view.contains("download unavailable") || compact.contains("下载状态不可用") { return "unavailable" }
+    if view.contains("download ended") || compact.contains("下载已结束") { return "ended" }
+    if view.contains("2 downloads") || compact.contains("正在下载2项") { return "two" }
+    if view.contains("downloading") || compact.contains("正在下载") { return "one" }
+    if view.contains("cpu") && (view.contains("memory") || compact.contains("内存")) { return "resident" }
+    return labels.isEmpty ? "no labels" : "unrecognized"
 }
 
 @main
@@ -106,6 +109,7 @@ struct InstalledDownloadCard {
             guard args.count == 4, let pid = Int32(args[1]) else { throw ObservationError("Expected PID, bundle and target card.") }
             let bundle = URL(fileURLWithPath: args[2]).resolvingSymlinksInPath()
             let expected = args[3]
+            guard ["resident", "one", "two", "ended"].contains(expected) else { throw ObservationError("Unknown expected card.") }
             let ax = AXIsProcessTrusted()
             let capture = CGPreflightScreenCaptureAccess()
             guard ax || capture else {
@@ -114,6 +118,7 @@ struct InstalledDownloadCard {
             let deadline = Date().addingTimeInterval(28)
             var lastMethod = ""
             var consecutive = 0
+            var observed = Set<String>()
             while Date() < deadline {
                 guard let app = NSRunningApplication(processIdentifier: pid), app.bundleURL?.resolvingSymlinksInPath().path == bundle.path else {
                     throw ObservationError("The verified installed process no longer owns the bundle.")
@@ -121,7 +126,9 @@ struct InstalledDownloadCard {
                 var matched = ""
                 if ax {
                     let window = try accessibleWindow(pid)
-                    if try matches(expected, labels: window.labels) {
+                    let state = try observedCard(window.labels)
+                    observed.insert("AX " + state)
+                    if state == expected {
                         if expected != "resident" && (window.webButtons > 0 || window.hasDownloadAction) {
                             throw ObservationError("An action button is exposed by the read-only download card.")
                         }
@@ -129,9 +136,10 @@ struct InstalledDownloadCard {
                             ? "accessibility (no web buttons)" : "accessibility text"
                     }
                 }
-                if matched.isEmpty, capture, #available(macOS 14.0, *),
-                          try matches(expected, labels: await visualLabels(pid)) {
-                    matched = "window OCR (text only)"
+                if matched.isEmpty, capture, #available(macOS 14.0, *) {
+                    let state = try observedCard(await visualLabels(pid))
+                    observed.insert("OCR " + state)
+                    if state == expected { matched = "window OCR (text only)" }
                 }
                 consecutive = !matched.isEmpty && matched == lastMethod ? consecutive + 1 : (matched.isEmpty ? 0 : 1)
                 lastMethod = matched
@@ -141,7 +149,7 @@ struct InstalledDownloadCard {
                 }
                 try await Task.sleep(nanoseconds: 350_000_000)
             }
-            throw ObservationError("Expected \(expected) card was not visible within 28 seconds (accessibility=\(ax), capture=\(capture)).")
+            throw ObservationError("Expected \(expected) card was not visible within 28 seconds (accessibility=\(ax), capture=\(capture), observed=\(observed.sorted())).")
         } catch {
             FileHandle.standardError.write(Data(("Installed card check: " + error.localizedDescription + "\n").utf8))
             exit(1)
