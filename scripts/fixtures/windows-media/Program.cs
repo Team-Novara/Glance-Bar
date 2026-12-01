@@ -10,7 +10,7 @@ internal static class Program
     private const string SecondTitle = "Glance test track B", SecondArtist = "Test artist B";
 
     private sealed record SessionView(int Count, string Current, string Playback, bool First, bool Second,
-        bool Distinct, bool CanPlay, bool CanPause, bool CanPrevious, bool CanNext);
+        bool DistinctSourceIds, bool CanPlay, bool CanPause, bool CanPrevious, bool CanNext);
 
     private static async Task<SessionView> ReadSessions(GlobalSystemMediaTransportControlsSessionManager manager)
     {
@@ -23,9 +23,15 @@ internal static class Program
             if (media.Title == FirstTitle && media.Artist == FirstArtist) firstSource = session.SourceAppUserModelId;
             if (media.Title == SecondTitle && media.Artist == SecondArtist) secondSource = session.SourceAppUserModelId;
         }
-        var currentSource = current?.SourceAppUserModelId;
-        string selected = currentSource == null ? "none" :
-            currentSource == firstSource ? "first" : currentSource == secondSource ? "second" : "other";
+        // Two desktop browsers can share the same app identity on this runner.
+        // Read the selected session itself and match the two independent fixture tracks.
+        string selected = "none";
+        if (current != null)
+        {
+            var media = await current.TryGetMediaPropertiesAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+            selected = media.Title == FirstTitle && media.Artist == FirstArtist ? "first" :
+                media.Title == SecondTitle && media.Artist == SecondArtist ? "second" : "other";
+        }
         var playback = current?.GetPlaybackInfo();
         var controls = playback?.Controls;
         return new(sessions.Count, selected, playback?.PlaybackStatus.ToString() ?? "none",
@@ -88,7 +94,7 @@ internal static class Program
                 bool second = stage == "second";
                 bool paused = stage == "resume";
                 bool matches = os.Current == (second ? "second" : "first") && os.Playback == (paused ? "Paused" : "Playing")
-                    && (second ? os.Count == 2 && os.Distinct && card.SecondTitle && card.SecondArtist && !card.FirstTitle :
+                    && (second ? os.Count == 2 && os.First && os.Second && card.SecondTitle && card.SecondArtist && !card.FirstTitle :
                         os.Count == 1 && os.First && card.FirstArtist && !card.SecondTitle &&
                         (paused ? card.PausedLabel && card.Play : card.FirstTitle)) && !card.Resident;
                 matches &= card.HasPreviousButton == os.CanPrevious && card.HasNextButton == os.CanNext &&
