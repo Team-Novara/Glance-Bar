@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 env:
-  PRODUCT_COMMIT: 0876235795bcd9f38a9459be82833b33d100a6c7
+  PRODUCT_COMMIT: dd5e88e61dcaae9863057c59449ec9bb8d50beca
 
 jobs:
   media:
