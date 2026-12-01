@@ -97,41 +97,29 @@ export function createRealMediaSessionProvider(): HubProvider {
         handle.emit([mediaPayloadToEvent(payload)]);
       };
 
-      // Fetch the current state once so we don't wait for the next
-      // change event before the bar knows about an already-playing
-      // session.
-      loadTauriMediaSessionStatus()
-        .then((result) => {
-          if (!result.ok || !result.status) {
-            return;
-          }
-          publishObservation(result.status, "initial");
-        })
-        .catch(() => {
-          // Initial fetch failed — non-critical, the listener below will
-          // catch future changes.
-        });
-
-      // Note: we deliberately do NOT dedup by content hash here. The Rust
-      // media thread already debounces its own emits (it only fires on
-      // real changes plus the 20s keepalive + post-action force-emit),
-      // so adding a frontend hash on top of that caused the play/pause
-      // icon to lag the actual session state.
-      onMediaSessionChanged((payload) => {
-        publishObservation(payload, "event");
-      })
-        .then((unlistenFn) => {
+      async function subscribeAndRead() {
+        try {
+          const off = await onMediaSessionChanged((payload) =>
+            publishObservation(payload, "event"),
+          );
           if (generation !== listenerGeneration) {
-            unlistenFn();
+            off();
             return;
           }
-          unlisten = unlistenFn;
-        })
-        .catch(() => {
-          if (generation === listenerGeneration) {
-            handle.markDegraded();
-          }
-        });
+          unlisten = off;
+          handle.markHealthy();
+        } catch {
+          if (generation !== listenerGeneration) return;
+          handle.markDegraded();
+        }
+
+        // An exit or player switch during native registration is reflected in
+        // this read. Events during the read win on equal or newer timestamps.
+        const result = await loadTauriMediaSessionStatus();
+        if (result.ok) publishObservation(result.status, "initial");
+      }
+
+      void subscribeAndRead();
     },
 
     stop() {

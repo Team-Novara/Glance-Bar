@@ -98,11 +98,9 @@ function makePlayingStatus(
   };
 }
 
-/** The provider registers listeners/fetches asynchronously inside start(). */
-async function flushMicrotasks(times = 3): Promise<void> {
-  for (let i = 0; i < times; i += 1) {
-    await Promise.resolve();
-  }
+/** Drain registration and read promises before asserting their visible effects. */
+function flushMicrotasks(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 function collectEvents(provider: HubProvider): HubEvent[] {
@@ -216,6 +214,36 @@ describe("createRealMediaSessionProvider", () => {
   });
 
   describe("initial fetch", () => {
+    it("reads the current session after registration, including a player exit during startup", async () => {
+      let finishRegistration!: (unlisten: () => void) => void;
+      listenMock.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            finishRegistration = resolve;
+          }),
+      );
+      let current = makePlayingStatus();
+      const read = vi.fn(async () => current);
+      stubTauriMediaSession(read);
+      const provider = createRealMediaSessionProvider();
+      const events = collectEvents(provider);
+      provider.start();
+      await flushMicrotasks();
+      expect(read).not.toHaveBeenCalled();
+
+      current = makePlayingStatus({
+        available: false,
+        playbackStatus: "unavailable",
+        code: "no-session",
+      });
+      finishRegistration(() => {});
+      await flushMicrotasks();
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(events).toHaveLength(1);
+      expect(events[0]?.payload).toMatchObject({ available: false });
+      provider.stop();
+    });
+
     it("emits the current media session on start when native data loads", async () => {
       captureListen();
       stubTauriMediaSession(makeMediaInvoke(makePlayingStatus()));
@@ -465,6 +493,8 @@ describe("createRealMediaSessionProvider", () => {
     it("unlistens when native registration resolves after stop()", async () => {
       let resolveListen!: (unlisten: () => void) => void;
       const lateUnlisten = vi.fn();
+      const read = vi.fn(makeMediaInvoke(makePlayingStatus()));
+      stubTauriMediaSession(read);
       listenMock.mockImplementation(
         () =>
           new Promise<() => void>((resolve) => {
@@ -479,19 +509,23 @@ describe("createRealMediaSessionProvider", () => {
       await flushMicrotasks();
 
       expect(lateUnlisten).toHaveBeenCalledTimes(1);
+      expect(read).not.toHaveBeenCalled();
     });
   });
 
   describe("degraded marking", () => {
-    it("marks the provider Degraded when the native listener registration fails", async () => {
-      stubTauriMediaSession(undefined);
+    it("seeds the snapshot with degraded health if native registration fails", async () => {
+      stubTauriMediaSession(makeMediaInvoke(makePlayingStatus()));
       const { reject } = pendingListen();
       const provider = createRealMediaSessionProvider();
 
+      const events = collectEvents(provider);
       provider.start();
       reject();
       await flushMicrotasks();
 
+      expect(events).toHaveLength(1);
+      expect(events[0]?.payload).toMatchObject({ title: "Track" });
       expect(provider.status().health).toBe("Degraded");
       expect(provider.status().lifecycle).toBe("Publishing");
     });
