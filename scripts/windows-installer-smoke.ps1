@@ -6,7 +6,8 @@ param(
     [ValidateSet('chrome', 'msedge', 'firefox')][string]$DownloadBrowser,
     [ValidateSet('after-launch', 'at-launch')][string]$DownloadTiming = 'after-launch',
     [string]$MediaObserver,
-    [switch]$FocusValidation
+    [switch]$FocusValidation,
+    [ValidateRange(0, 360)][int]$SoakMinutes = 0
 )
 $ErrorActionPreference = 'Stop'
 if ($DownloadTiming -eq 'at-launch' -and !$DownloadBrowser) { throw 'Startup validation requires a browser.' }
@@ -137,6 +138,10 @@ try {
                 if ($LASTEXITCODE -ne 0) { throw "$DownloadBrowser download-card validation failed." }
             }
             Record "Observed two $DownloadBrowser downloads, unconfirmed end and return to Resident in the installed product."
+        }
+        if ($SoakMinutes -gt 0) {
+            & "$PSScriptRoot/observe-windows-soak.ps1" -Product $app -Minutes $SoakMinutes -CandidateCommit $CandidateCommit -InstallerSha256 $digest
+            Record "Completed the $SoakMinutes-minute installed desktop soak with initial and midpoint download recovery."
         }
     } catch {
         # Keep the launch failure visible if uninstall also fails in the finally block.
