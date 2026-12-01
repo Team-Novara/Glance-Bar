@@ -196,8 +196,7 @@
     "focusSessionEnded": "Focus session ended",
     "focusSessionEndedDetail": "The session is no longer active",
     "doNotDisturb": "Do not disturb",
-    "profileModeEnabled": "{{profile}} mode enabled",
-    "focusAssistEnabled": "Focus Assist enabled"
+    "profileModeEnabled": "{{profile}} mode enabled"
   },
   "diagnostics": {
     "live": "Live",
