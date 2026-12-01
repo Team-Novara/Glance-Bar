@@ -762,3 +762,6 @@ mod tests {
         );
     }
 }
+
+#[cfg(all(test, feature = "linux-focus-validation"))]
+mod plasma_test;
