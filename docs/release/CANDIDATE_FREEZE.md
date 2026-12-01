@@ -58,6 +58,12 @@ describe it as frozen at a tag with its automated gate results recorded.
 
 ## Step 1 — run the precheck
 
+For a hosted Windows candidate, select **Actions → Windows candidate → Run workflow** on the candidate branch. Pushing the selected commit to a branch under `candidate-build/` also starts a run. Both jobs check out the event commit. The Ubuntu job runs the 12 gates below and uploads the transcript and individual gate logs. After all gates pass, the Windows job builds an x64 NSIS installer and uploads it with its commit, filename and SHA-256. [Workflow definition](../../.github/workflows/windows-candidate.yml)
+
+Record the workflow run URL, attempt, commit and installer checksum with the freeze evidence. Keep the artifacts with that record before their Actions retention period ends. Continue to the tag and hardware validation steps after inspecting the results.
+
+To run the same precheck locally:
+
 ```
 node scripts/release-precheck.mjs
 ```
