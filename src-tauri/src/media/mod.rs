@@ -6,6 +6,8 @@
 // impls live in the windows/macos/linux sub-modules.
 
 pub mod linux;
+#[cfg(any(windows, test))]
+mod request_queue;
 // `macos.rs` is the provider behind the non-Windows, non-Linux branch of
 // `commands::media::get_media_session_status` (macOS today; that branch also
 // covers any other target in that position, where the same bounded
@@ -102,14 +104,10 @@ pub fn start_mta_media_thread(
             let mut cache: Option<<windows::WindowsMediaProvider as PlatformMediaProvider>::Cache> =
                 None;
 
-            loop {
-                while let Ok(MediaRequest::Action(action, reply_tx)) = request_rx.try_recv() {
-                    let result = crate::commands::media::execute_media_action(&action);
-                    let _ = reply_tx.send(result);
-                }
-
-                let status =
-                    windows::WindowsMediaProvider::read_status(&mut cache, crate::unix_time_ms());
+            let mut read =
+                || windows::WindowsMediaProvider::read_status(&mut cache, crate::unix_time_ms());
+            while !shutdown.load(Ordering::Relaxed) {
+                let status = read();
 
                 let now_ms = crate::unix_time_ms();
                 if status.available
@@ -139,15 +137,16 @@ pub fn start_mta_media_thread(
                     let _ = app_handle.emit(MEDIA_SESSION_EVENT, &status);
                 }
 
-                while let Ok(MediaRequest::Read(reply_tx)) = request_rx.try_recv() {
-                    let _ = reply_tx.send(status.clone());
-                }
-
-                if shutdown.load(Ordering::Relaxed) {
+                if !request_queue::serve_until_poll(
+                    &request_rx,
+                    &shutdown,
+                    status,
+                    MEDIA_POLL_INTERVAL,
+                    &mut read,
+                    crate::commands::media::execute_media_action,
+                ) {
                     break;
                 }
-
-                std::thread::sleep(MEDIA_POLL_INTERVAL);
             }
         })
         .expect("failed to spawn WinRT media thread");
