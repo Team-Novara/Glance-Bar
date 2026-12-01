@@ -86,22 +86,24 @@ export function createRealDownloadProvider(): HubProvider {
     mock: false,
   };
 
-  // Real monitoring is Windows-only (MVP) and requires the Tauri runtime, so the
-  // capability `support` fact reflects whether monitoring actually works here.
   const support = getDownloadMonitorSupport();
 
-  const capabilities: HubProviderCapability[] = [
-    { id: "download", kind: "download", origin: "real", support },
-  ];
+  const capability: HubProviderCapability = {
+    id: "download",
+    kind: "download",
+    origin: "real",
+    support,
+  };
 
   return createProviderShell({
     metadata,
-    capabilities,
+    capabilities: [capability],
 
     start(handle) {
       // If monitoring is unsupported on this platform there is nothing to watch;
       // leave the capability as "unsupported" and do not register a listener.
-      if (support !== "available") {
+      capability.support = support;
+      if (support === "unsupported") {
         return;
       }
 
@@ -121,43 +123,37 @@ export function createRealDownloadProvider(): HubProvider {
         ) {
           return;
         }
+        lastPublishedObservation = { checkedAt: payload.checkedAt, source };
+        if (support === "preflight") {
+          if (payload.code === "available") capability.support = "available";
+          else if (payload.code === "unsupported") capability.support = "unsupported";
+          else capability.support = "preflight";
+        }
         const event = downloadPayloadToEvent(payload);
         if (!event) {
           return;
         }
-        lastPublishedObservation = { checkedAt: payload.checkedAt, source };
         handle.emit([event]);
       };
 
-      // Seed the bar with the current state so we don't wait for the next change
-      // event before reflecting an already-active download.
-      loadDownloadState()
-        .then((result) => {
-          if (!result || result.status === "idle") {
-            return;
-          }
-          publishObservation(result, "initial");
-        })
-        .catch(() => {
-          // Initial fetch failed — non-critical, the listener below catches
-          // future changes.
-        });
-
-      onDownloadChanged((payload) => {
-        publishObservation(payload, "event");
-      })
-        .then((unlistenFn) => {
+      async function subscribeAndRead() {
+        try {
+          const off = await onDownloadChanged((payload) => publishObservation(payload, "event"));
           if (generation !== listenerGeneration) {
-            unlistenFn();
+            off();
             return;
           }
-          unlisten = unlistenFn;
-        })
-        .catch(() => {
-          if (generation === listenerGeneration) {
-            handle.markDegraded();
-          }
-        });
+          unlisten = off;
+          handle.markHealthy();
+        } catch {
+          if (generation !== listenerGeneration) return;
+          handle.markDegraded();
+        }
+        const snapshot = await loadDownloadState();
+        if (snapshot) publishObservation(snapshot, "initial");
+      }
+
+      void subscribeAndRead();
     },
 
     stop() {

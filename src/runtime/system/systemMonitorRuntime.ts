@@ -247,22 +247,11 @@ function isMediaSessionCode(value: unknown): value is MediaSessionCode {
   );
 }
 
-/**
- * Whether real download folder monitoring is available in this environment.
- *
- * Monitoring is Windows-only for the MVP and requires the Tauri native runtime
- * (no runtime => we are outside the desktop app, e.g. a plain browser dev server).
- * The provider uses this to set its capability `support` fact: "available" only
- * when real monitoring works, "unsupported" otherwise (cross-platform stub).
- */
-export function getDownloadMonitorSupport(): "available" | "unsupported" {
-  if (!getTauriInvoke()) {
-    return "unsupported";
-  }
-  if (typeof navigator !== "undefined" && /Win/.test(navigator.platform)) {
-    return "available";
-  }
-  return "unsupported";
+/** Linux requires the native build and XDG directory to confirm support. */
+export function getDownloadMonitorSupport(): "available" | "preflight" | "unsupported" {
+  if (!getTauriInvoke() || typeof navigator === "undefined") return "unsupported";
+  if (/Win/.test(navigator.platform)) return "available";
+  return /^Linux/.test(navigator.platform) ? "preflight" : "unsupported";
 }
 
 export function onDownloadChanged(
