@@ -34,6 +34,14 @@ The four features and the tests against the downloaded and installed executable 
 
 A physical desktop test still needs GNOME or KDE session behavior, XWayland stacking, multi-display operation, and reboot/login. Native Wayland window policy stays unavailable. Standard distributions keep their default features.
 
+### Verified combined preview · 2026-12-01
+
+Ubuntu 24.04 built `Glance Bar_1.0.0-desktop-preview_amd64.deb` from integration commit `47cc97601d4daa7419f1971f0d53599729845758`. The job downloaded artifact `15515395417`, verified its ZIP digest and Debian checksum, installed the package with APT, and passed all four desktop checks above. After purge, it confirmed removal of the dpkg record, executable and desktop launcher. [Download the package archive](https://github.com/Team-Novara/Glance-Bar/actions/runs/46697184972/artifacts/15515395417) · [Ubuntu job](https://github.com/Team-Novara/Glance-Bar/actions/runs/46697184972/job/142820321466) · [Installed desktop test log](https://github.com/Team-Novara/Glance-Bar/actions/runs/46697184972/artifacts/15515335524)
+
+```text
+27e157a6d5650dd11194140e0fb2382d18c0b120d63b792c2d57b9f35df3eba2  Glance Bar_1.0.0-desktop-preview_amd64.deb
+```
+
 ## Verified integration packages · 2026-12-01
 
 All three files below came from integration commit `cf95fa3ed539cc331445c4fb074502df6be12992`. Each checksum covers the installable file inside its GitHub Actions artifact. GitHub lists these artifacts through March 1, 2027. [Build record](https://github.com/Team-Novara/Glance-Bar/actions/runs/46677550538)
