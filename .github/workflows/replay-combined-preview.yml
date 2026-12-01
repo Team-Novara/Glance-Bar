@@ -1,0 +1,52 @@
+name: Replay the uploaded Ubuntu desktop preview
+on:
+  push:
+    branches: ["platform-smoke/linux-desktop-preview/**"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    name: Install exact Ubuntu x64 preview and exercise all four features
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      DESKTOP_PREVIEW: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46685221681
+          artifact-ids: 15509012938
+          merge-multiple: true
+          path: output/downloaded
+      - name: Verify original source, Debian digest and complete feature manifest
+        working-directory: output/downloaded
+        run: |
+          set -euo pipefail
+          grep -Fx '5adcf3777699b4750f869dc02621e8088d8c7b4c' commit.txt
+          grep -Fx 'Glance Bar_1.0.0-desktop-preview_amd64.deb' filename.txt
+          grep -Fx 'aaa43f1af3e9195ca585dcc1395d99698b68a1b77f3d334c0a0fd0dc229d6853  Glance Bar_1.0.0-desktop-preview_amd64.deb' SHA256SUMS
+          sha256sum --check SHA256SUMS
+          diff -u <(printf '%s\n' linux-mpris-validation linux-focus-validation linux-downloads-validation linux-x11-window-validation) feature.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install isolated desktop and real player dependencies
+        run: |
+          sudo apt-get update
+          bash scripts/install-ubuntu-media-tools.sh libwebkit2gtk-4.1-0 libayatana-appindicator3-1 dbus-x11 bubblewrap openbox xdotool xvfb xauth at-spi2-core gir1.2-atspi-2.0 gir1.2-gtk-3.0 python3-gi gsettings-desktop-schemas wmctrl x11-utils dconf-gsettings-backend
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Install the original package, observe all four capabilities and purge
+        run: |
+          set -eo pipefail
+          bash scripts/smoke-package-Linux.sh 'output/downloaded/Glance Bar_1.0.0-desktop-preview_amd64.deb' 2>&1 | tee output/installed-preview.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-original-ubuntu-preview-15509012938-attempt${{ github.run_attempt }}
+          path: output/installed-preview.log
+          if-no-files-found: ignore
