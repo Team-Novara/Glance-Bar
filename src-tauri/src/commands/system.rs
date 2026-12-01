@@ -56,9 +56,10 @@ pub async fn get_system_performance(
 
 #[tauri::command]
 pub fn get_overlay_policy(
+    window: tauri::WebviewWindow,
     state: State<'_, SharedDesktopProductState<tauri::Wry>>,
 ) -> OverlayPolicy {
-    let foreground_fullscreen = crate::commands::window::foreground_window_is_fullscreen();
+    let foreground_fullscreen = crate::commands::window::foreground_window_is_fullscreen(&window);
     let (always_float, avoid_fullscreen) = state
         .lock()
         .map(|state| {
