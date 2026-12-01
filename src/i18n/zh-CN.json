@@ -105,6 +105,7 @@
     }
   },
   "settings": {
+    "windowPolicyUnavailable": "当前桌面会话不支持此功能。",
     "panel": {
       "ariaLabel": "状态中心设置",
       "title": "状态中心设置",

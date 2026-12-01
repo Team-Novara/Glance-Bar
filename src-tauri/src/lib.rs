@@ -75,12 +75,22 @@ fn create_status_center_menu<R: tauri::Runtime>(
     let labels = crate::tray::status_center_menu_labels(AppLanguage::from_stored(
         preferences.language.as_deref(),
     ));
+    #[cfg(target_os = "linux")]
+    let window_policy =
+        crate::window::linux::policy_support(app.get_webview_window(STATUS_WINDOW_LABEL).as_ref());
+    #[cfg(not(target_os = "linux"))]
+    let window_policy = WindowPolicySupport {
+        always_float: true,
+        avoid_fullscreen: true,
+    };
     let always_float = CheckMenuItemBuilder::with_id(MENU_ALWAYS_FLOAT, labels.always_float)
-        .checked(preferences.always_float)
+        .enabled(window_policy.always_float)
+        .checked(window_policy.always_float && preferences.always_float)
         .build(app)?;
     let avoid_fullscreen =
         CheckMenuItemBuilder::with_id(MENU_AVOID_FULLSCREEN, labels.avoid_fullscreen)
-            .checked(preferences.avoid_fullscreen)
+            .enabled(window_policy.avoid_fullscreen)
+            .checked(window_policy.avoid_fullscreen && preferences.avoid_fullscreen)
             .build(app)?;
     let lock_position = CheckMenuItemBuilder::with_id(MENU_LOCK_POSITION, labels.lock_position)
         .checked(preferences.lock_position)
@@ -99,6 +109,7 @@ fn create_status_center_menu<R: tauri::Runtime>(
         .build()?;
 
     Ok(StatusCenterMenuItems {
+        window_policy,
         menu,
         always_float,
         avoid_fullscreen,

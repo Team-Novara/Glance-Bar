@@ -25,7 +25,11 @@ export type StatusCenterMenuActionPayload = {
   checked?: boolean;
 };
 
-export type StatusCenterSettingsPayload = DesktopStatusPreferencesPayload;
+export type WindowPolicySupport = { alwaysFloat: boolean; avoidFullscreen: boolean };
+
+export type StatusCenterSettingsPayload = DesktopStatusPreferencesPayload & {
+  windowPolicy?: WindowPolicySupport;
+};
 
 export function parseStatusCenterMenuActionPayload(
   value: unknown,
@@ -53,7 +57,18 @@ export function parseStatusCenterSettingsPayload(
   }
 
   const preferences = value.preferences;
+  const policy = value.windowPolicy;
   return {
+    ...(isRecord(policy) &&
+    typeof policy.alwaysFloat === "boolean" &&
+    typeof policy.avoidFullscreen === "boolean"
+      ? {
+          windowPolicy: {
+            alwaysFloat: policy.alwaysFloat,
+            avoidFullscreen: policy.avoidFullscreen,
+          },
+        }
+      : {}),
     preferences: {
       alwaysFloat: preferences.alwaysFloat,
       avoidFullscreen: preferences.avoidFullscreen,

@@ -440,14 +440,19 @@ pub fn show_status_center_context_menu(
 #[tauri::command]
 pub fn get_status_center_settings(
     state: State<'_, SharedDesktopProductState<tauri::Wry>>,
-) -> Result<crate::types::StatusCenterSettingsPayload, String> {
-    let preferences = state
+) -> Result<crate::types::StatusCenterSettingsSnapshot, String> {
+    let state = state
         .lock()
-        .map_err(|_| "status center state lock poisoned".to_string())?
-        .preferences
-        .clone();
-
-    Ok(crate::types::StatusCenterSettingsPayload { preferences })
+        .map_err(|_| "status center state lock poisoned".to_string())?;
+    Ok(crate::types::StatusCenterSettingsSnapshot {
+        preferences: state.preferences.clone(),
+        #[cfg(target_os = "linux")]
+        window_policy: state
+            .menu_items
+            .as_ref()
+            .map(|menu| menu.window_policy)
+            .unwrap_or_default(),
+    })
 }
 
 #[tauri::command]
