@@ -50,7 +50,7 @@ pub(crate) fn apply_overlay_preferences(
         .get_webview_window(crate::STATUS_WINDOW_LABEL)
         .ok_or("status center window not found")?;
     let foreground_fullscreen =
-        preferences.avoid_fullscreen && ActivePolicy::foreground_is_fullscreen();
+        preferences.avoid_fullscreen && ActivePolicy::foreground_is_fullscreen(&window);
     let floating = crate::commands::system::compute_overlay_policy(
         preferences.always_float,
         preferences.avoid_fullscreen,
@@ -313,8 +313,8 @@ pub(crate) fn disable_dwm_window_shadow(
 }
 
 /// Called from commands/system.rs overlay-policy computation.
-pub fn foreground_window_is_fullscreen() -> bool {
-    ActivePolicy::foreground_is_fullscreen()
+pub fn foreground_window_is_fullscreen(window: &WebviewWindow) -> bool {
+    ActivePolicy::foreground_is_fullscreen(window)
 }
 
 #[tauri::command]
