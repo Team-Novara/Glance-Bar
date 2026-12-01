@@ -11,6 +11,9 @@ default-run = "app"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
+[features]
+linux-mpris-validation = []
+
 [lib]
 name = "app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
@@ -54,6 +57,7 @@ objc2-media-player = { version = "0.3", features = ["MPNowPlayingInfoCenter", "M
 [target.'cfg(target_os = "linux")'.dependencies]
 x11rb = { version = "0.13", features = ["allow-unsafe-code"] }
 zbus = "5"
+tokio = { version = "1", features = ["sync", "time"] }
 # Same version tauri 2.x already locks (0.6.2): names the rwh 0.6
 # `HasWindowHandle` impl tauri provides for `WebviewWindow` so window/linux.rs
 # can read the X11 window id. No new code is compiled by this line.
