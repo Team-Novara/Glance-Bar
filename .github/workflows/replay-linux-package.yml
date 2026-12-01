@@ -1,0 +1,37 @@
+name: Replay the published Linux media package
+on:
+  push:
+    branches: ["platform-smoke/**"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      MPRIS_VALIDATION: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46672273599
+          artifact-ids: 15502655685
+          merge-multiple: true
+          path: output/downloaded
+      - name: Check original commit and installer digest
+        working-directory: output/downloaded
+        run: |
+          set -euo pipefail
+          grep -Fx 'd920ca8366e133d862724d7dfcfd074d868a81e4' commit.txt
+          grep -Fx 'linux-mpris-validation' feature.txt
+          grep -Fx '3b42365aded4b6e4c30b719b043690a0fda77357dd1c6f250433828b537f2456  Glance Bar_1.0.0-mpris-validation_amd64.deb' SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - name: Install prerequisites on the disposable runner
+        run: |
+          sudo apt-get update
+          bash scripts/install-ubuntu-media-tools.sh libwebkit2gtk-4.1-0 libayatana-appindicator3-1 dbus-x11 bubblewrap openbox xdotool xvfb xauth at-spi2-core gir1.2-atspi-2.0 python3-gi gsettings-desktop-schemas
+      - name: Observe the installed media card
+        run: |
+          bash scripts/smoke-package-Linux.sh 'output/downloaded/Glance Bar_1.0.0-mpris-validation_amd64.deb'
