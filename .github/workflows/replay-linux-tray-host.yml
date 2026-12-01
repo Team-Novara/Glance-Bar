@@ -1,0 +1,43 @@
+name: Replay the published Ubuntu package after an Xfce host restart
+on:
+  push:
+    branches: ["platform-smoke/linux-tray-host-restart/**"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    name: Install standard Debian artifact and restart the X11 tray host
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46717019443
+          artifact-ids: 15524537063
+          merge-multiple: true
+          path: output/downloaded
+      - name: Verify published source and Debian package digest
+        working-directory: output/downloaded
+        run: |
+          set -euo pipefail
+          grep -Fx 'e0f4099a53a24b410a11d5ef317a809635aabb2e' commit.txt
+          grep -Fx 'Glance Bar_1.0.0_amd64.deb' filename.txt
+          grep -Fx '8ebafcad2e71c7c91a57c3013c22275af710a12d6b808bbf82d9a541c3cd2f5b  Glance Bar_1.0.0_amd64.deb' SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - name: Install the private X11 session dependencies
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends libwebkit2gtk-4.1-0 libayatana-appindicator3-1 dbus-x11 bubblewrap openbox xdotool xvfb xauth xfce4-panel wmctrl x11-utils x11-xserver-utils at-spi2-core gir1.2-atspi-2.0 python3-gi gsettings-desktop-schemas
+      - name: Install through APT, exercise the actual Xfce panel and purge
+        run: |
+          set -o pipefail
+          bash scripts/smoke-package-Linux.sh 'output/downloaded/Glance Bar_1.0.0_amd64.deb' 2>&1 | tee output/xfce-host-restart.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xfce-host-restart-${{ github.sha }}-attempt${{ github.run_attempt }}
+          path: output/xfce-host-restart.log
+          if-no-files-found: warn
