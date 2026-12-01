@@ -27,7 +27,7 @@ import { createSystemPerformanceMetricSnapshot } from "../entities/status/config
 import i18n from "../i18n";
 import { createHubStoreState, getActiveHubEvents } from "./hubState";
 import { formatMediaTime } from "../shared/lib/mediaTime";
-import { clampProgress, dedupeKinds } from "../shared/lib/runtimeGuards";
+import { clampProgress, dedupeKinds, isDownloadCount } from "../shared/lib/runtimeGuards";
 
 const DESKTOP_STATUS_AVAILABLE_KINDS: DesktopStatusKind[] = [
   "resident",
@@ -197,6 +197,7 @@ function snapshotRealFocusState(payload: FocusAssistPayload): DesktopFocusState 
 
 function snapshotDownloadTask(task: HubTask): DesktopDownloadState {
   const metadata = task.metadata;
+  const activeDownloads = metadata?.["activeDownloads"];
   const status =
     metadata?.["status"] === "active" ||
     metadata?.["status"] === "completed" ||
@@ -230,6 +231,7 @@ function snapshotDownloadTask(task: HubTask): DesktopDownloadState {
     detail: task.subtitle || i18n.t("aggregation.transferring"),
     progress: clampProgress(task.progress),
     progressAccuracy,
+    activeDownloads: isDownloadCount(activeDownloads) ? activeDownloads : undefined,
     status,
     controllable,
     observationCode,

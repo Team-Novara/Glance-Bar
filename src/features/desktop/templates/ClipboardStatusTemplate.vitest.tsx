@@ -15,7 +15,7 @@ describe("ClipboardStatusTemplate", () => {
     const state = mockClipboardState();
     render(<ClipboardStatusTemplate state={state} />);
 
-    expect(screen.getByText("App")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "App" })).toBeInTheDocument();
   });
 
   it("renders the clipboard icon with the shared 20/2.2 sizing", () => {

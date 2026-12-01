@@ -34,7 +34,7 @@ if [[ ${1:-} == --desktop ]]; then
   gsettings set org.gnome.desktop.interface toolkit-accessibility true
   gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus \
     --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled '<true>'
-  if [[ ${MPRIS_VALIDATION:-0} == 0 ]]; then
+  if [[ ${MPRIS_VALIDATION:-0} == 0 && ${DESKTOP_PREVIEW:-0} == 0 ]]; then
     # A single tray plug-in makes the product icon unambiguous on this private panel.
     panel_config="$XDG_CONFIG_HOME/xfce4/xfconf/xfce-perchannel-xml"
     mkdir -p "$panel_config"
@@ -55,8 +55,8 @@ if [[ ${1:-} == --desktop ]]; then
         [[ $(readlink "/proc/$app_pid/exe") == "$executable" ]]
         xdotool search --all --onlyvisible --pid "$app_pid" --name '^Glance Bar$' >/dev/null
         echo "$desktop launched $executable (PID $app_pid), which owns a visible Glance Bar window under X11."
-        if [[ ${MPRIS_VALIDATION:-0} == 1 ]]; then
-          timeout --kill-after=5s 150s /usr/bin/python3 "$(dirname "$0")/smoke-installed-mpris.py" "$app_pid"
+        if [[ ${MPRIS_VALIDATION:-0} == 1 || ${DESKTOP_PREVIEW:-0} == 1 ]]; then
+          timeout --kill-after=5s 300s /usr/bin/python3 "$(dirname "$0")/smoke-installed-mpris.py" "$app_pid"
         else
           timeout --kill-after=5s 150s /usr/bin/python3 "$(dirname "$0")/smoke-installed-tray.py" "$app_pid" "$panel_pid"
         fi
@@ -77,10 +77,17 @@ if [[ -e "$executable" || -e "$desktop" ]] || dpkg-query -W -f='${db:Status-Stat
   exit 1
 fi
 
+if [[ ${DESKTOP_PREVIEW:-0} == 1 ]]; then
+  source "$(dirname "$0")/remove-linux-test-state.sh"
+fi
 state=$(mktemp -d)
 cleanup() {
   sudo apt-get purge -y "$name" >/dev/null
-  rm -rf "$state"
+  if [[ ${DESKTOP_PREVIEW:-0} == 1 ]]; then
+    remove_linux_test_state "$state" "$state/runtime"
+  else
+    rm -rf "$state"
+  fi
 }
 trap cleanup EXIT
 sudo apt-get install -y "$package"
@@ -98,9 +105,20 @@ icon=$(sed -n 's/^Icon=//p' "$desktop")
 icon_file="/usr/share/icons/hicolor/32x32/apps/$icon.png"
 grep -Fx "$icon_file" <<< "$files"
 [[ -s "$icon_file" ]]
+if [[ ${DESKTOP_PREVIEW:-0} == 1 ]]; then
+  # Keep the installed browser tools reachable when isolating the product's cache.
+  export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-${XDG_CACHE_HOME:-$HOME/.cache}/ms-playwright}"
+fi
 export XDG_CONFIG_HOME="$state/config" XDG_DATA_HOME="$state/data" XDG_CACHE_HOME="$state/cache" XDG_RUNTIME_DIR="$state/runtime"
 mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
 mkdir -m 700 "$XDG_RUNTIME_DIR"
+if [[ ${DESKTOP_PREVIEW:-0} == 1 ]]; then
+  export XDG_CURRENT_DESKTOP=GNOME GSETTINGS_BACKEND=dconf DCONF_PROFILE="$state/dconf-profile"
+  printf 'user-db:user\n' > "$DCONF_PROFILE"
+  export GLANCE_PREVIEW_DOWNLOAD_DIR="$state/preview-downloads"
+  mkdir "$GLANCE_PREVIEW_DOWNLOAD_DIR"
+  printf 'XDG_DOWNLOAD_DIR="%s"\n' "$GLANCE_PREVIEW_DOWNLOAD_DIR" > "$XDG_CONFIG_HOME/user-dirs.dirs"
+fi
 export GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
 if ! bwrap --ro-bind / / --unshare-user /usr/bin/true >/dev/null 2>&1; then
   # Some hosted images restrict unprivileged user namespaces via AppArmor.
@@ -109,7 +127,12 @@ if ! bwrap --ro-bind / / --unshare-user /usr/bin/true >/dev/null 2>&1; then
 fi
 mkdir -p "$state/home"
 env HOME="$state/home" xvfb-run -a --server-args="-screen 0 1280x800x24" dbus-run-session -- bash "$0" --desktop
+if [[ ${DESKTOP_PREVIEW:-0} == 1 ]]; then
+  "$(dirname "$0")/test-linux-x11-window.sh" "$executable"
+fi
 cleanup
 trap - EXIT
 [[ ! -e "$executable" && ! -e "$desktop" ]]
-echo "Package purged. Installed executable removed."
+remaining=$(dpkg-query -W -f='${db:Status-Status}' "$name" 2>/dev/null || true)
+[[ -z "$remaining" || "$remaining" == not-installed ]]
+echo "APT purged the package. The dpkg record, installed executable and desktop launcher are gone."

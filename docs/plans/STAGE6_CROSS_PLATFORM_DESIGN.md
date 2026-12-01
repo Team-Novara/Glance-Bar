@@ -51,7 +51,10 @@ Rust Now Playing reader during playback and again after the publisher exits.
 The observer runs in the Rust test harness. Packaged shell validation uses the
 installed application in a separate test.
 The report contains booleans for the synthetic markers and a bounded outcome.
-[Native observation workflow](../../.github/workflows/macos-media-observation.yml)
+Pull requests targeting `main` run the probe on the existing macOS 15 Rust
+CI runner when its source, fixture, workflow or Cargo inputs change. The
+standalone workflow covers matching pull requests against other branches,
+`platform-build/**` pushes and manual runs. [PR CI](../../.github/workflows/ci.yml) · [Standalone observation](../../.github/workflows/macos-media-observation.yml)
 
 The workflow reports `neither-observed` only when both publisher controls succeeded.
 A failed control produces `inconclusive-publisher-control`. Seeing both playing
@@ -145,6 +148,18 @@ validated on a real Mac.
   `MACOS_MEDIA_VALIDATED`, update the gate test, and revisit capability
   reporting.
 
+## macOS window level
+
+The native Settings command, context menu and startup path apply the effective overlay preference to the status window. This also runs when fullscreen avoidance polling is disabled. On macOS, `MacPolicy` applies the preference through Tauri's public `WebviewWindow::set_always_on_top`. The locked Tao backend sets the AppKit window level to floating when enabled and ordinary when disabled. The command propagates native dispatch errors. Applying the preference leaves Space membership and activation policy alone.
+
+The macOS CI job uses a live webview and an isolated preferences directory. With fullscreen avoidance disabled, it calls the product’s context-menu handler to turn floating on and off, then repeats through the Settings command. Each transition verifies native level readback and the saved preference. The check requires a logged-in macOS desktop.
+
+```sh
+cargo run --locked --manifest-path src-tauri/Cargo.toml --features macos-window-check --example macos_window_level
+```
+
+On a physical Mac, repeat the two transitions using Settings and the context menu, relaunch with each saved preference, and record behavior across displays and Spaces. Another application's fullscreen state and native tool-window styling remain unverified. [Tauri window API](https://docs.rs/tauri/2.11.2/tauri/webview/struct.WebviewWindow.html#method.set_always_on_top)
+
 ## Linux window policy implementation checkpoint - 2026-10-24
 
 The Linux platform window policy (`src-tauri/src/window/linux.rs`) now
@@ -193,14 +208,13 @@ validated on a real Linux desktop.
   do not intern), a native Wayland session (no XID on the raw handle), and
   any X error, timeout, or missing `$DISPLAY`.
 
-- **Wayland limitations.** EWMH exists only on X11. A native Wayland
-  session exposes no XID on the `WebviewWindow` raw handle, so the setters
-  conservatively do nothing and the fullscreen query reports `false`;
-  nothing errors or pretends. XWayland sessions (WSLg, X11-compat mode of
-  major compositors) are the supported path and report an `Xlib` handle.
-  Native Wayland layer-shell — the "real" way to build a bar on Wayland —
-  is out of scope for Stage6; adopting it would mean a per-protocol
-  backend (gtk-layer-shell), not an extension of this module.
+- **Wayland and XWayland.** Native Wayland surfaces have no XID. On an
+  XWayland surface the session must also advertise EWMH ABOVE and BELOW for
+  floating, and active-window and fullscreen state for avoidance. The opt-in
+  build projects those capabilities into Settings and the native menu while
+  preserving the stored preferences. Nested Sway 1.10.1 and Openbox exercise
+  the unsupported and supported paths. Native layer-shell support remains open.
+  [Desktop checks](../qa/TEST_STRATEGY.md#linux-window-policy)
 
 - **Test strategy.** `#[cfg(all(test, target_os = "linux"))]` unit tests
   (15 new, 80 total in the crate) cover pure logic only, mirroring the

@@ -3,8 +3,10 @@ name: macOS public media observation
 on:
   workflow_dispatch:
   push:
-    branches: ["platform-build/**"]
+    branches: ["platform-build/**", "!platform-build/linux-desktop-preview/**"]
   pull_request:
+    # Main PRs run this same probe inside the macOS-15 Rust CI job.
+    branches-ignore: [main]
     paths:
       - ".github/workflows/macos-media-observation.yml"
       - "scripts/qa-macos-now-playing.sh"
