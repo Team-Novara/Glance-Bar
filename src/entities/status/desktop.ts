@@ -5,6 +5,7 @@ import type {
   DownloadProgressAccuracy,
   HubEvent,
   HubStoreState,
+  MediaSupportedActions,
   ProgressAccuracy,
 } from "./types";
 
@@ -77,6 +78,7 @@ export type DesktopMediaState = DesktopStatusBaseState & {
   timeLabel: string;
   accent: DesktopStatusAccentTone;
   controllable?: boolean;
+  supportedActions?: MediaSupportedActions;
   playbackStatus?: "playing" | "paused" | "unavailable" | "unsupported";
   positionMs?: number;
   durationMs?: number;
@@ -87,6 +89,7 @@ export type DesktopDownloadState = DesktopStatusBaseState & {
   progress: number;
   progressAccuracy?: DownloadProgressAccuracy;
   status?: DownloadObservationStatus;
+  activeDownloads?: number;
   controllable?: boolean;
   observationCode?: DownloadObservationCode;
   detail: string;

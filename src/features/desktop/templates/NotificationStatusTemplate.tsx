@@ -29,8 +29,8 @@ export function NotificationStatusTemplate({ state }: NotificationStatusTemplate
 
   return (
     <>
-      <div className="product-status-icon product-status-icon-notification" aria-hidden="true">
-        <Bell size={20} strokeWidth={2.2} />
+      <div className="product-status-icon product-status-icon-notification">
+        <Bell size={20} strokeWidth={2.2} aria-hidden="true" />
         <GuestSourceHealthIndicator sourceHealth={state.sourceHealth} />
       </div>
       <DesktopStatusTemplateFrame

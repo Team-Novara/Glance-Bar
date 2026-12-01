@@ -35,14 +35,17 @@ import {
   getDesktopStatusSettingsCopy,
 } from "@/entities/status/config";
 import type { ProviderRegistryRecord } from "@/providers";
+import type { WindowPolicySupport } from "@/runtime/tauri/desktopProductRuntime";
 
 import { PrivacySafeDiagnosticsPanel } from "./PrivacySafeDiagnosticsPanel";
 import { ProviderStatusPanel } from "./ProviderStatusPanel";
 
 export type SettingsPanelProps = {
   preferences: DesktopStatusPreferences;
+  windowPolicy?: WindowPolicySupport;
   activeStatusKind: DesktopStatusKind | null;
   autostartEnabled: boolean;
+  autostartWriteFailed?: boolean;
   providerRecords: ProviderRegistryRecord[];
   diagnosticEvents?: HubEvent[];
   onToggleAlwaysFloat: () => void;
@@ -72,10 +75,12 @@ const TEMPLATE_ICON_MAP: Record<DesktopStatusKind, LucideIcon> = {
 /* ─── Win11-style pill toggle switch ─── */
 function Win11Toggle({
   checked,
+  disabled = false,
   onChange,
   label,
 }: {
   checked: boolean;
+  disabled?: boolean;
   onChange: () => void;
   label: string;
 }) {
@@ -83,9 +88,10 @@ function Win11Toggle({
     <button
       type="button"
       role="switch"
-      aria-checked={checked}
+      disabled={disabled}
+      aria-checked={checked && !disabled}
       aria-label={label}
-      className={`win11-toggle ${checked ? "is-on" : ""}`}
+      className={`win11-toggle ${checked && !disabled ? "is-on" : ""}`}
       onClick={onChange}
     >
       <span className="win11-toggle-thumb" />
@@ -97,8 +103,10 @@ function Win11Toggle({
 /* eslint-disable react-hooks/exhaustive-deps -- i18n singleton refs are stable */
 export function SettingsPanel({
   preferences,
+  windowPolicy,
   activeStatusKind,
   autostartEnabled,
+  autostartWriteFailed,
   providerRecords,
   diagnosticEvents,
   onToggleAlwaysFloat,
@@ -154,9 +162,14 @@ export function SettingsPanel({
             <SettingRow
               icon={Monitor}
               title={settingsCopy.toggles.alwaysFloat.title}
-              description={settingsCopy.toggles.alwaysFloat.description}
+              description={
+                windowPolicy?.alwaysFloat === false
+                  ? t("settings.windowPolicyUnavailable")
+                  : settingsCopy.toggles.alwaysFloat.description
+              }
             >
               <Win11Toggle
+                disabled={windowPolicy?.alwaysFloat === false}
                 checked={preferences.alwaysFloat}
                 onChange={onToggleAlwaysFloat}
                 label={settingsCopy.toggles.alwaysFloat.title}
@@ -166,9 +179,14 @@ export function SettingsPanel({
             <SettingRow
               icon={Maximize}
               title={settingsCopy.toggles.avoidFullscreen.title}
-              description={settingsCopy.toggles.avoidFullscreen.description}
+              description={
+                windowPolicy?.avoidFullscreen === false
+                  ? t("settings.windowPolicyUnavailable")
+                  : settingsCopy.toggles.avoidFullscreen.description
+              }
             >
               <Win11Toggle
+                disabled={windowPolicy?.avoidFullscreen === false}
                 checked={preferences.avoidFullscreen}
                 onChange={onToggleAvoidFullscreen}
                 label={settingsCopy.toggles.avoidFullscreen.title}
@@ -192,6 +210,7 @@ export function SettingsPanel({
               icon={Power}
               title={t("settings.toggles.autostart.title")}
               description={t("settings.toggles.autostart.description")}
+              feedback={autostartWriteFailed ? t("settings.toggles.autostart.writeFailed") : ""}
               isLast
             >
               <Win11Toggle
@@ -331,12 +350,14 @@ function SettingRow({
   icon: Icon,
   title,
   description,
+  feedback,
   children,
   isLast = false,
 }: {
   icon: LucideIcon;
   title: string;
   description: string;
+  feedback?: string;
   children: React.ReactNode;
   isLast?: boolean;
 }) {
@@ -348,6 +369,11 @@ function SettingRow({
       <div className="win11-setting-content">
         <span className="win11-setting-title">{title}</span>
         <span className="win11-setting-desc">{description}</span>
+        {feedback !== undefined && (
+          <span role="status" className="win11-setting-feedback">
+            {feedback}
+          </span>
+        )}
       </div>
       <div className="win11-setting-action">{children}</div>
     </div>

@@ -18,7 +18,7 @@ describe("UpdateStatusTemplate", () => {
     render(<UpdateStatusTemplate state={state} />);
 
     // quality: "fixture" → translates to "Fixture" in English
-    expect(screen.getByText("Fixture")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Fixture" })).toBeInTheDocument();
   });
 
   it("reports installation failure when the runtime is unavailable", async () => {

@@ -99,6 +99,10 @@ jobs:
         os: [windows-latest, macos-latest, ubuntu-latest]
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The pull_request checkout is GitHub's merge commit. Its first
+          # parent is the base used to decide whether the media probe applies.
+          fetch-depth: 2
       # Tauri's Linux build chain (gtk/webkit crates) needs the dev headers
       # even for `cargo check` — glib-sys's build script shells out to
       # pkg-config and fails without libglib2.0-dev. webkit2gtk-4.1-dev pulls
@@ -120,10 +124,30 @@ jobs:
         if: matrix.os == 'windows-latest'
         shell: pwsh
         run: ./scripts/test-windows-focus-access.ps1
+      - name: Verify the redirected Windows Downloads known folder
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: ./scripts/test-windows-redirected-downloads.ps1
       - name: Cargo fmt check
         run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
       - name: Cargo test
         run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Observe independent macOS media publishers when their inputs change
+        if: github.event_name == 'pull_request' && matrix.os == 'macos-latest'
+        shell: bash
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- \
+            .github/workflows/ci.yml .github/workflows/macos-media-observation.yml \
+            scripts/qa-macos-now-playing.sh scripts/fixtures/MacNowPlayingPublisher.swift \
+            'src-tauri/src/media/macos*.rs' src-tauri/Cargo.lock src-tauri/Cargo.toml; then
+            echo 'Public media probe inputs are unchanged.'
+            exit 0
+          fi
+          bash scripts/qa-macos-now-playing.sh
+      - name: Verify macOS native window levels
+        if: matrix.os == 'macos-latest'
+        timeout-minutes: 5
+        run: cargo run --locked --manifest-path src-tauri/Cargo.toml --features macos-window-check --example macos_window_level
       - name: Read Linux quiet mode in a private dconf session
         if: matrix.os == 'ubuntu-latest'
         run: scripts/test-linux-focus.sh

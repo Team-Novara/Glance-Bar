@@ -53,12 +53,14 @@ Windows machine** (see [WINDOWS_SHELL_VERIFICATION.md](../qa/WINDOWS_SHELL_VERIF
   reports a neutral "Download ended — outcome could not be confirmed" state. It
   never labels that case as success or failure.
 
-### 3.2 Downloads — browser matrix unrecorded
+### 3.2 Downloads on the frozen candidate
 
-The required real-Windows matrix (Chrome `.crdownload`, Edge, Firefox `.part`,
-two concurrent downloads, app start mid-download, unavailable Downloads
-directory — plan Week 1 Day 6) has **not been recorded**. Browser- and
-version-specific detection gaps, if any, are unknown. **Pending evidence.**
+Hosted Windows Server 2022 runs verified two concurrent real downloads in Chrome,
+Edge and Firefox. When Firefox was already downloading at startup, the installed
+candidate showed both transfers on its first populated card. Removing the
+temporary files produced a neutral ending followed by Resident. An inaccessible
+Downloads directory on the frozen RC1 and a normal workday on a physical desktop
+remain open. [Installed browser and startup results](CANDIDATE_FREEZE.md#freeze-record)
 
 ### 3.3 Focus — conditional Stop action
 
@@ -69,12 +71,9 @@ version-specific detection gaps, if any, are unknown. **Pending evidence.**
   limitations, are documented intentions without hardware evidence.
   **Pending evidence.**
 
-### 3.4 Media — Windows validation open
+### 3.4 Media — Windows player controls
 
-- The GSMTC-based path exists with an explicit unavailable state and disabled
-  controls, but the required two-player Windows walkthrough (session
-  replacement, timeline edge cases, per-control verification — plan Days 8-9)
-  has not been run. **Pending evidence.**
+Frozen RC1 showed the correct playing track and artist as Chrome and Edge sessions changed. The installed Pause and Play controls changed Chrome's actual playback. RC1 also showed enabled Previous and Next buttons when the selected player reported both actions unavailable. Physical playback, player-specific timeline behavior and supported track skips remain open. [Hosted RC1 media evidence](CANDIDATE_FREEZE.md#hosted-windows-media-session-check)
 
 ### 3.5 Developer states (npm / git / docker) — not implemented
 

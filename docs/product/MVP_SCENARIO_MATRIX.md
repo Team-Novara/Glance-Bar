@@ -26,10 +26,12 @@ The bar shows the observed media session and offers playback controls when the s
 | **Source** | A media session reported by the system (real provider) or, when no system session is present, the mock music provider. The real provider takes priority over the mock. |
 | **Display** | The compact card shows the track title and artist and exposes both to screen readers. It shows a progress bar and an elapsed/total time label when the player exposes a timeline. A small health badge indicates whether the data is live from the system, from the app, or unavailable. A read-only session keeps its playback details and timeline visible. |
 | **Expiry** | The media state is shown while a session is active. When nothing is playing (or the session is paused/stopped), media is no longer an active state and the bar moves on. |
-| **Actions** | A controllable session shows previous track, play/pause and next track. A native observation with `controllable: false` hides all three buttons. Windows payloads from versions before this field retain their transport controls. |
+| **Actions** | Windows reports separate `play`, `pause`, `previous` and `next` booleans in the optional `supportedActions` field on initial reads and media events. The card shows the current play or pause action and each skip action only when enabled. The native command rechecks the selected session before dispatch. Read-only observations expose no transport controls. Older Windows payloads and showcase fixtures retain their existing controls. |
 | **Fallback** | If a detected player has no usable playback data, the bar shows **"No player detection"**. When no player is present at all, media simply is not an active state and the bar falls back to the next useful state. |
 
 > Traceability: aggregation `src/state/desktopStatusAggregation.ts:255-262` (real media takes priority over mock music); template `src/features/desktop/templates/MediaStatusTemplate.tsx:41-119` (unavailable badge + disabled controls); health indicator `GuestSourceHealthIndicator.tsx`.
+
+On Windows Server 2022, the post-RC development installer built from `0876235795bcd9f38a9459be82833b33d100a6c7` had SHA-256 `8128167D1FBA735E5FD715036501F8349451DB8E09506C63AC12E87D8D32BC61`. Its Chrome and Edge media cards omitted both unsupported skip buttons. The installed Pause and Play controls changed Chrome's actual playback, and the Rust command refused both skip operations against that live session. [Native job](https://github.com/Team-Novara/Glance-Bar/actions/runs/46711233562/job/142870961625) · [Session and installer evidence](https://github.com/Team-Novara/Glance-Bar/actions/runs/46711233562/artifacts/15521883318)
 
 ### 1.2 Downloads
 
@@ -101,7 +103,7 @@ Each MVP state must handle six scenarios. **Every scenario below is testable**: 
 
 | # | Scenario | Given | Expected bar behavior |
 |---|---|---|---|
-| D1 | **Normal** | A download is in progress and the Windows observer reports an active temporary file. | Shows the active download count, a detail line, an indeterminate progress rail, and a Native health badge. No browser-control buttons are shown. |
+| D1 | **Normal** | A browser writes a temporary file in the Windows Downloads known folder, including a location moved through Explorer. | Shows the active download count, a detail line, an indeterminate progress rail, and a Native health badge. No browser-control buttons are shown. |
 | D2 | **Empty** | No download task exists. | Download is not an active state. The bar does **not** show a download card; it falls back to the next active state, or to resident. |
 | D3 | **Unavailable** | The Downloads directory cannot be read, or the provider reports unsupported monitoring. | The provider reports an unavailable/degraded health fact. The bar does not show invented download activity or controls. |
 | D4 | **Completion** | A temporary download file is replaced by a final file and the observer can confirm the transition. | A bounded **"Download complete"** outcome may be surfaced. If the transition cannot be confirmed, use D5's neutral ended state instead. |
@@ -109,6 +111,8 @@ Each MVP state must handle six scenarios. **Every scenario below is testable**: 
 | D6 | **Malformed** | The native event has an unknown status/code, invalid count, invalid timestamp, or non-finite progress. | The runtime drops the event and retains the last safe state; no broken percentage, raw error, or fake live state is shown. |
 
 > Note on D4/D5: the current Windows folder observer can prove activity and an unknown ending. It must not label a disappearing temporary file as successful completion. A future browser-integrated provider may add exact progress, confirmed completion, and controls behind a separate capability contract.
+
+The post-RC1 Windows reader also passed a redirected-folder test on Windows Server 2022 at `f3d2754`. A disposable profile used the Windows Shell API to move the known folder. The product observed one temporary file, then two, then an unknown end and idle. The test restored and checked the original Shell setting. [Native Windows run](https://github.com/Team-Novara/Glance-Bar/actions/runs/46693911440/job/142808514323)
 
 ### 2.3 Focus
 
@@ -188,6 +192,8 @@ When more than one state is active at the same time, the bar shows the **highest
 > Traceability: `src/entities/status/config.ts:36-45` (`DESKTOP_STATUS_PRIORITY_ORDER`). This single list drives both the resolver snapshot path and the hook event path; the two must stay in sync.
 
 **Clipboard walkthrough on Windows.** With the bar closed, copy sample text, then start the bar and leave it idle. It should stay on Resident. Copy a sample URL while no higher-priority status is active. The bar should show “Copied.” After about three seconds copy the same URL again. The notice should expire about five seconds after that second observation. Clear the clipboard or copy an image and confirm the bar stays quiet. Record the timing and candidate commit in the report.
+
+The [hosted Windows walkthrough](../../.github/workflows/windows-focus-validation.yml) runs this sequence on the frozen installer in a disposable desktop. Its receipt records the candidate identity, visible card transitions and time from the repeated copy to Resident.
 
 ### 4.2 How conflicts resolve
 
