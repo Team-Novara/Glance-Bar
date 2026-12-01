@@ -17,6 +17,12 @@ The standard package job starts a single Status Tray plug-in in an isolated Xfce
 
 On December 1, 2026, the archived standard Linux package listed below passed both actions with Xfce 4.20.4, Openbox, Xvfb and Ayatana StatusNotifier on a private D-Bus session. The desktop entry launched the executable from the unpacked package. Both recalls preserved PID 110534 and XID 10485763. The Ubuntu 24.04 hosted job installed the package through APT and repeated both actions on Xfce 4.18.4 with PID 13738 and XID 12582915 before purging it. Native Wayland shells, physical desktops, other tray hosts and login after reboot remain open. [Installed tray smoke](https://github.com/Team-Novara/Glance-Bar/actions/runs/46697141209/artifacts/15513599304)
 
+## Linux Start at login
+
+In Settings, **Start at login** creates `autostart/Glance Bar.desktop` beneath the user’s XDG configuration directory. The default is `~/.config/autostart/Glance Bar.desktop`, which also reads existing registrations from earlier builds. The entry launches the executable with `--minimized`. A normal desktop launch still shows the bar. Switching Start at login off removes the user’s entry.
+
+The standard Linux smoke enables the switch in WebKit, examines the generated desktop entry, quits from the real Xfce tray and launches that entry through GIO. It checks the new process’s executable and arguments, observes it alive and hidden for three seconds, then uses the tray to recall Resident and open Settings. The switch must still be enabled across the launch. Turning it off must remove the same XDG file. A release build passed this sequence on Xfce 4.20.4 and Openbox using a fresh home, a separate XDG configuration directory and an executable path containing spaces. A full display-manager login after reboot remains a physical desktop check. [Tray and login observer](../../scripts/smoke-installed-tray.py)
+
 ## Linux MPRIS validation build
 
 The additional `package-x86_64-unknown-linux-gnu-mpris-validation-<commit>-attempt<N>` artifact contains a .deb with an `mpris-validation` package version and a `feature.txt` manifest. This build opts into the Cargo feature `linux-mpris-validation`. The standard Linux artifact uses the default feature set. Install one flavor at a time on a test machine, since both own the same Debian package name and desktop entry.
