@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { execFile, spawn } from "node:child_process";
-import { chmod, mkdtemp, mkdir, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdtemp,
+  mkdir,
+  readdir,
+  rename,
+  rm,
+  rmdir,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
@@ -114,7 +124,11 @@ try {
     .split("\n")
     .map((line) => JSON.parse(line))
     .find(
-      (result) => result.target?.name === "app_lib" && result.profile.test && result.executable,
+      (result) =>
+        result.reason === "compiler-artifact" &&
+        result.target?.name === "app_lib" &&
+        result.profile?.test &&
+        result.executable,
     );
   assert.ok(test, "Cargo did not emit the native test executable");
   const environment = {
@@ -225,6 +239,16 @@ try {
   await expect("active", 1);
   const second = await start("second");
   await expect("active", 2);
+  const extension = firefox ? ".part" : ".crdownload";
+  const markers = (await readdir(target, { withFileTypes: true })).filter(
+    (entry) => entry.isFile() && entry.name.toLowerCase().endsWith(extension),
+  );
+  assert.equal(
+    markers.length,
+    2,
+    "Expected two live markers from the browser's actual download manager",
+  );
+  console.log(`Browser created two ${extension} markers in the selected directory.`);
   await expect("active", 2, "available", "snapshot");
   streams.get("first").end(block);
   await expect("active", 1);
