@@ -15,6 +15,7 @@ import {
   isOptionalNonNegativeNumber,
   isRecord,
   parseHubEvents,
+  parseMediaSupportedActions,
   snapshotHubEvent,
 } from "../../shared/lib/runtimeGuards";
 
@@ -507,6 +508,7 @@ function createMediaSessionHubEvent(status: TauriMediaSessionStatus): HubEvent |
     payload: {
       title: "Media session",
       ...(status.controllable !== undefined && { controllable: status.controllable }),
+      ...(status.supportedActions && { supportedActions: status.supportedActions }),
       subtitle,
       time: formatMediaTime(status.positionMs, status.durationMs),
       progress: status.progress,
@@ -639,10 +641,12 @@ function parseMediaSessionStatus(value: unknown): TauriMediaSessionStatus | unde
     return undefined;
   }
 
+  const supportedActions = parseMediaSupportedActions(value.supportedActions);
   const positionMs = value.positionMs ?? undefined;
   const durationMs = value.durationMs ?? undefined;
   if (
     typeof value.available !== "boolean" ||
+    (value.supportedActions !== undefined && !supportedActions) ||
     (value.controllable !== undefined && typeof value.controllable !== "boolean") ||
     !isMediaPlaybackStatus(value.playbackStatus) ||
     !isFiniteNumber(value.progress) ||
@@ -661,6 +665,7 @@ function parseMediaSessionStatus(value: unknown): TauriMediaSessionStatus | unde
   return {
     available: value.available,
     ...(value.controllable !== undefined && { controllable: value.controllable }),
+    ...(supportedActions && { supportedActions }),
     playbackStatus: value.playbackStatus,
     progress: Math.max(0, Math.min(100, Math.round(value.progress))),
     positionMs,

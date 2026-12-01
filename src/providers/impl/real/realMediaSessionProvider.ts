@@ -28,6 +28,7 @@ function mediaPayloadToEvent(payload: MediaSessionChangedPayload): HubEvent {
     payload: {
       available: payload.available,
       controllable: payload.controllable,
+      supportedActions: payload.supportedActions,
       playbackStatus: payload.playbackStatus,
       progress: payload.progress,
       positionMs: payload.positionMs,

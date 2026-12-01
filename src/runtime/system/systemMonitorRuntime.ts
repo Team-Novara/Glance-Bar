@@ -7,7 +7,11 @@ import type {
   MediaSessionCode,
   MediaSessionObservation,
 } from "@/entities";
-import { isOptionalNonNegativeNumber, parseClipboardNotice } from "@/shared/lib/runtimeGuards";
+import {
+  isOptionalNonNegativeNumber,
+  parseClipboardNotice,
+  parseMediaSupportedActions,
+} from "@/shared/lib/runtimeGuards";
 
 import { getTauriInvoke, type TauriInvoke } from "../tauri/tauriRuntime";
 
@@ -176,9 +180,11 @@ export function parseMediaSessionChangedPayload(
   const progress = record.progress;
   const checkedAt = record.checkedAt;
 
+  const supportedActions = parseMediaSupportedActions(record.supportedActions);
   if (
     typeof record.available !== "boolean" ||
     (record.controllable !== undefined && typeof record.controllable !== "boolean") ||
+    (record.supportedActions !== undefined && !supportedActions) ||
     (playbackStatus !== "playing" &&
       playbackStatus !== "paused" &&
       playbackStatus !== "unavailable" &&
@@ -211,6 +217,7 @@ export function parseMediaSessionChangedPayload(
   return {
     available: record.available,
     ...(record.controllable !== undefined && { controllable: record.controllable }),
+    ...(supportedActions && { supportedActions }),
     playbackStatus,
     progress: Math.round(progress),
     positionMs,
