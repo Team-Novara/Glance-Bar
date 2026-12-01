@@ -96,6 +96,8 @@ def toggle(pid, window, peer, label, key, expected, settings):
     run("xdotool", "windowminimize", peer)
     wait("Peer minimized to reach the bar", lambda: has_state(peer, "_NET_WM_STATE_HIDDEN"))
     run("wmctrl", "-ia", window)
+    wait("The bar owns input focus", lambda: int(run("xdotool", "getactivewindow")) == int(window, 16))
+    run("xdotool", "key", "Escape")
     run("xdotool", "mousemove", "--window", window, "35", "28", "click", "3")
     item = wait(f"Opened the product menu with {label}", lambda: find_node(pid, lambda node: (
         node.get_role() == Atspi.Role.CHECK_MENU_ITEM and node.get_name() == label
@@ -104,6 +106,7 @@ def toggle(pid, window, peer, label, key, expected, settings):
         raise RuntimeError(f"GTK did not activate {label}")
     wait(f"{label} persisted as {expected}", lambda: settings.exists()
          and json.loads(settings.read_text())[key] is expected)
+    run("xdotool", "key", "Escape")
     run("wmctrl", "-ia", peer)
     wait("Peer restored", lambda: not has_state(peer, "_NET_WM_STATE_HIDDEN"))
 
@@ -112,6 +115,8 @@ def exercise(binary):
     settings = Path(os.environ["XDG_CONFIG_HOME"]) / "com.glance.bar/status-center-preferences.json"
     settings.parent.mkdir(parents=True)
     settings.write_text(json.dumps({"language": "en", "alwaysFloat": True, "avoidFullscreen": True, "lockPosition": False}))
+    run("gdbus", "call", "--session", "--dest", "org.a11y.Bus", "--object-path", "/org/a11y/bus",
+        "--method", "org.freedesktop.DBus.Properties.Set", "org.a11y.Status", "IsEnabled", "<true>")
     Atspi.set_timeout(1200, 2400)
     with contextlib.ExitStack() as processes:
         processes.enter_context(owned_process("openbox"))
