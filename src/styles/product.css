@@ -1181,11 +1181,16 @@ button {
     pointer-events: none;
   }
 
-  .win11-toggle:hover {
+  .win11-toggle:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  .win11-toggle:enabled:hover {
     border-color: #606060;
   }
 
-  .win11-toggle:hover .win11-toggle-thumb {
+  .win11-toggle:enabled:hover .win11-toggle-thumb {
     width: 12px;
     height: 12px;
   }

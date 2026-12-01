@@ -208,14 +208,13 @@ validated on a real Linux desktop.
   do not intern), a native Wayland session (no XID on the raw handle), and
   any X error, timeout, or missing `$DISPLAY`.
 
-- **Wayland limitations.** EWMH exists only on X11. A native Wayland
-  session exposes no XID on the `WebviewWindow` raw handle, so the setters
-  conservatively do nothing and the fullscreen query reports `false`;
-  nothing errors or pretends. XWayland sessions (WSLg, X11-compat mode of
-  major compositors) are the supported path and report an `Xlib` handle.
-  Native Wayland layer-shell — the "real" way to build a bar on Wayland —
-  is out of scope for Stage6; adopting it would mean a per-protocol
-  backend (gtk-layer-shell), not an extension of this module.
+- **Wayland and XWayland.** Native Wayland surfaces have no XID. On an
+  XWayland surface the session must also advertise EWMH ABOVE and BELOW for
+  floating, and active-window and fullscreen state for avoidance. The opt-in
+  build projects those capabilities into Settings and the native menu while
+  preserving the stored preferences. Nested Sway 1.10.1 and Openbox exercise
+  the unsupported and supported paths. Native layer-shell support remains open.
+  [Desktop checks](../qa/TEST_STRATEGY.md#linux-window-policy)
 
 - **Test strategy.** `#[cfg(all(test, target_os = "linux"))]` unit tests
   (15 new, 80 total in the crate) cover pure logic only, mirroring the
