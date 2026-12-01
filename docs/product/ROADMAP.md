@@ -1,24 +1,12 @@
 # Product Roadmap
 
-This is the product-facing summary. [GLANCE_BAR_PLAN.md](../plans/GLANCE_BAR_PLAN.md) is the authoritative execution plan.
+The first milestone is a Windows candidate that shows downloads as they happen, honors the selected card and keeps clipboard text private. The execution plan tracks the individual PRs and their acceptance checks. [Unified execution plan](../plans/GLANCE_BAR_PLAN.md)
 
-The near-term product-validation scope and release criteria are defined in [MVP_LAUNCH_PLAN.md](MVP_LAUNCH_PLAN.md).
+## Delivery milestones — 2026-12-01
 
-## Current checkpoint — 2026-09-05
+1. **Windows candidate.** Repair the desktop event and card-selection paths, keep simulated updates in the showcase, and reduce clipboard activity to a brief “Copied” notice. Build an installer from the commit that passes the release precheck.
+2. **Windows validation and limited release.** On the available self-test machine, exercise media, downloads and focus in the installed app, verify tray and restart recovery, and complete a six-hour workday run. Recruit three testers for two sessions each. Their findings and the evidence for the candidate determine the release decision. [MVP launch criteria](MVP_LAUNCH_PLAN.md)
+3. **Linux desktop.** After Windows self-testing, validate the installed package and read-only media on a real Linux desktop. Follow with X11 window behavior and GNOME/KDE focus observation. Each capability ships for the configurations verified.
+4. **macOS desktop.** Validate installation, tray recall and preferences on a Mac. Scope read-only media support from a two-player test of whether the app can observe another application's session.
 
-The current Windows-first implementation checkpoint is merged on `main` and its full CI matrix is green. The next roadmap step is evidence collection, not new integrations: packaged Windows install/tray/autostart/restart/multi-monitor/uninstall checks, a workday soak, and three tester sessions. Until those are recorded, the limited-release decision stays deferred.
-
-## Current product baseline
-
-Glance Bar has a functional Tauri shell, desktop and showcase surfaces, a provider-driven event pipeline, mock and real provider implementations, status scheduling, preferences, tray interaction, and automated unit coverage.
-
-## Next product outcomes
-
-1. Validate the already-implemented real-provider states on packaged Windows builds through capability reporting, diagnostics, and platform evidence.
-2. Complete platform-specific behavior for macOS and Linux without weakening Windows behavior.
-3. Refine status templates and provider health UI from real usage feedback.
-4. Keep the status center privacy-safe, compact, and stable as new sources are added.
-
-## Planning rule
-
-Treat platform work as capability work, not as a claim of feature parity. A source is available only when its runtime capability, provider lifecycle, event contract, and user-visible fallback behavior have all been validated.
+Windows tester recruitment and access to a Linux desktop and a Mac are still pending. Use tester feedback to refine card clarity and provider health reporting. Track platform support against recorded behavior and fallback on each target. [Platform capability matrix](../plans/PLATFORM_CAPABILITY_MATRIX.md)
