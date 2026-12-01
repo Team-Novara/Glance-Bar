@@ -14,6 +14,8 @@ The desktop surface uses compact Fluent-inspired styling: rounded geometry, rest
 
 Status templates are selected by the scheduler from the configured desktop status kinds. Every template must present a clear label, an accessible status or progress indicator where applicable, and a safe empty/fallback state.
 
+The native download card displays its count, progress label and outcome in the active interface language. Changing language updates an existing card immediately. If all temporary files disappear, the card reports that the outcome could not be confirmed.
+
 ## Interaction
 
 - Pointer dragging respects the lock-position preference.
