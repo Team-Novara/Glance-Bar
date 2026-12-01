@@ -54,6 +54,8 @@ cargo clippy --manifest-path src-tauri/Cargo.toml -- -W clippy::all
 
 Before freezing a release candidate, run `node scripts/release-precheck.mjs` on a clean checkout and record its commit and result. The freeze procedure lists all 12 checks and the evidence needed for the candidate. [Candidate freeze procedure](docs/release/CANDIDATE_FREEZE.md)
 
+For Linux and macOS package changes, exercise the downloaded artifact on the target OS and record its commit and checksum. Distinguish checks run on a hosted desktop from the physical configurations still awaiting verification. Keep the standard Linux and opt-in MPRIS package results separate. [Native package checks](docs/qa/UNIX_PACKAGE_VALIDATION.md)
+
 ## Resuming CXWorkflow development
 
 Use the official CLI from [jay77721/CXWorkflow](https://github.com/jay77721/CXWorkflow). From the shared Glance Bar checkout, run the following commands with the path to that CLI. Read the current task and latest Secretary brief before continuing a feature branch.

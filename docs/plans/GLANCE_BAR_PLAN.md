@@ -4,7 +4,7 @@
 
 At the December baseline, production emitted 30 simulated update events in one minute. Native download observations reached the bus without changing the visible card, and selecting Media in Settings left Resident on screen. The following changes have regression coverage through the desktop route.
 
-The original schedule allowed two weeks for fixes and packaging, followed by a week of Windows self-testing. Recruit three testers while arranging a Linux desktop and a Mac for later milestones. The September plan defines the Windows scenarios and release criteria. [Windows MVP validation reference](2026-09-05_WINDOWS_MVP_30_DAY_EXECUTION_PLAN.md)
+Windows RC1 is in the field-validation stage. Linux and macOS have independent development and package checks. Three Windows testers and desktop sessions on the target configurations are still needed. The September plan defines the Windows scenarios and release criteria. [Windows MVP validation reference](2026-09-05_WINDOWS_MVP_30_DAY_EXECUTION_PLAN.md)
 
 ### Completed desktop work
 

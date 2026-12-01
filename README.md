@@ -25,11 +25,11 @@ System performance and provider health support those experiences. Developer-orie
 
 | Platform | Status |
 |---|---|
-| Windows | Primary development and validation target. |
-| macOS | Platform modules compile; individual capabilities may report unsupported. |
-| Linux | Platform modules compile; individual capabilities may report unsupported. |
+| Windows x64 | The 1.0.0 RC1 installer passed the hosted install, launch and uninstall check. The six-hour workday and three-tester evaluation remain open. [Candidate record](docs/release/CANDIDATE_FREEZE.md#freeze-record) |
+| macOS on Apple Silicon | The ad hoc signed app launched from its installed bundle on macOS 15. An independent observer could not read either of two other apps through the public Now Playing interface. Cross-app media is unavailable. [Native package checks](docs/qa/UNIX_PACKAGE_VALIDATION.md) |
+| Linux x64 | The Debian package launched its own desktop entry on Ubuntu 24.04 under X11. The standard build keeps media observation off. A separate validation build exercises read-only MPRIS. [Native package checks](docs/qa/UNIX_PACKAGE_VALIDATION.md) |
 
-Do not treat compile-time support as feature parity. A capability is only available when its native path, provider state, fallback behavior, and validation evidence all exist. Per-capability implementation state, gate constants, and validation checklists are consolidated in [docs/plans/PLATFORM_CAPABILITY_MATRIX.md](docs/plans/PLATFORM_CAPABILITY_MATRIX.md).
+The capability matrix records which sources each build exposes and what still needs desktop testing. [Platform capability matrix](docs/plans/PLATFORM_CAPABILITY_MATRIX.md)
 
 ## Quick start
 
