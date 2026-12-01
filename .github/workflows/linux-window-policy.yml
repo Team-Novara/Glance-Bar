@@ -7,6 +7,7 @@ on:
       - ".github/workflows/linux-window-policy.yml"
       - "scripts/check-linux-x11-window.py"
       - "scripts/test-linux-x11-window.sh"
+      - "scripts/remove-linux-test-state.sh"
       - "src-tauri/Cargo.*"
       - "src-tauri/src/window/**"
       - "src-tauri/src/commands/window.rs"
