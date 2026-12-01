@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   package:
-    name: Package and launch ${{ matrix.target }}
+    name: Package and launch ${{ matrix.artifact }}
     strategy:
       fail-fast: false
       matrix:
@@ -18,13 +18,20 @@ jobs:
           - runner: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
             bundle: deb
+            artifact: x86_64-unknown-linux-gnu
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            bundle: deb
+            artifact: x86_64-unknown-linux-gnu-mpris-validation
           - runner: macos-15
             target: aarch64-apple-darwin
             bundle: app
+            artifact: aarch64-apple-darwin
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
       TARGET: ${{ matrix.target }}
+      MPRIS_VALIDATION: ${{ matrix.artifact == 'x86_64-unknown-linux-gnu-mpris-validation' && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,9 +54,19 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev bubblewrap dbus-x11 openbox xdotool xvfb xauth
+      - name: Install media and accessibility test tools
+        if: env.MPRIS_VALIDATION == '1'
+        run: bash scripts/install-ubuntu-media-tools.sh at-spi2-core gir1.2-atspi-2.0 python3-gi gsettings-desktop-schemas
       - run: npm ci
-      - name: Build the native validation bundle
+      - name: Build the standard distribution
+        if: env.MPRIS_VALIDATION == '0'
         run: npm run tauri -- build --target "$TARGET" --bundles "${{ matrix.bundle }}" -- --locked
+      - name: Build the opt-in Linux MPRIS validation distribution
+        if: env.MPRIS_VALIDATION == '1'
+        run: |
+          base=$(node -p 'require("./src-tauri/tauri.conf.json").version.split(/[+-]/)[0]')
+          config=$(jq -cn --arg v "$base-mpris-validation" '{version: $v}')
+          npm run tauri -- build --target "$TARGET" --bundles deb --features linux-mpris-validation --config "$config" -- --locked
       - name: Prepare the distribution archive and record its identity
         shell: bash
         run: |
@@ -61,6 +78,10 @@ jobs:
             packages=("$bundle"/deb/*.deb)
             [[ ${#packages[@]} == 1 ]]
             filename=$(basename "${packages[0]}")
+            if [[ "$MPRIS_VALIDATION" == 1 ]]; then
+              dpkg-deb -f "${packages[0]}" Version | grep -F mpris-validation
+              echo "linux-mpris-validation" > output/package/feature.txt
+            fi
             cp "${packages[0]}" "output/package/$filename"
           else
             [[ $(uname -m) == arm64 ]]
@@ -78,7 +99,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         id: distribution
         with:
-          name: package-${{ matrix.target }}-${{ github.sha }}-attempt${{ github.run_attempt }}
+          name: package-${{ matrix.artifact }}-${{ github.sha }}-attempt${{ github.run_attempt }}
           path: output/package/
           if-no-files-found: error
       - uses: actions/download-artifact@v4
@@ -95,6 +116,9 @@ jobs:
           cmp SHA256SUMS ../package/SHA256SUMS
           cmp filename.txt ../package/filename.txt
           shasum -a 256 --check SHA256SUMS
+      - name: Verify the opt-in package feature manifest
+        if: env.MPRIS_VALIDATION == '1'
+        run: grep -Fx linux-mpris-validation output/downloaded/feature.txt
       - name: Install, launch and remove the downloaded package
         shell: bash
         run: |
@@ -103,6 +127,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: smoke-${{ matrix.target }}-${{ github.sha }}-attempt${{ github.run_attempt }}
+          name: smoke-${{ matrix.artifact }}-${{ github.sha }}-attempt${{ github.run_attempt }}
           path: output/package-smoke.log
           if-no-files-found: ignore
