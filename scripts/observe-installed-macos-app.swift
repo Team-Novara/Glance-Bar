@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import Darwin
 
 struct SmokeFailure: LocalizedError {
     let errorDescription: String?
@@ -23,18 +24,33 @@ func hasVisibleWindow(_ app: NSRunningApplication) -> Bool {
     windows(of: app.processIdentifier).compactMap(bounds).contains { $0.width >= 100 && $0.height >= 30 }
 }
 
+func log(_ message: String) {
+    FileHandle.standardError.write(Data((message + "\n").utf8))
+}
+
+func isRunning(_ pid: pid_t) -> Bool {
+    kill(pid, 0) == 0 || errno == EPERM
+}
+
+@MainActor
 func requireWindow(_ app: NSRunningApplication, visible: Bool) async throws {
-    // Require the same state for three consecutive seconds, including after Launch Services returns.
+    // The launch completion identifies the instance. NSRunningApplication's cached
+    // flags can lag reality outside an AppKit application event loop.
     var consecutive = 0
-    for _ in 0..<90 {
-        guard !app.isTerminated else { throw SmokeFailure("The installed process exited during the window check.") }
-        consecutive = app.isFinishedLaunching && hasVisibleWindow(app) == visible ? consecutive + 1 : 0
-        if consecutive >= 7 { return }
+    for poll in 0..<90 {
+        guard isRunning(app.processIdentifier) else { throw SmokeFailure("The installed process exited during the window check.") }
+        let observed = hasVisibleWindow(app)
+        if poll % 20 == 0 {
+            log("Window poll pid=\(app.processIdentifier) desiredVisible=\(visible) observedVisible=\(observed) ownedOnscreen=\(windows(of: app.processIdentifier).count) appKitFinished=\(app.isFinishedLaunching) appKitTerminated=\(app.isTerminated)")
+        }
+        consecutive = observed == visible ? consecutive + 1 : 0
+        if consecutive >= (visible ? 7 : 17) { return }
         try await Task.sleep(nanoseconds: 500_000_000)
     }
     throw SmokeFailure("Installed window failed to reach stable visible=\(visible).")
 }
 
+@MainActor
 func openBundle(_ bundle: URL, newInstance: Bool, login: Bool = false) async throws -> NSRunningApplication {
     let configuration = NSWorkspace.OpenConfiguration()
     configuration.createsNewApplicationInstance = newInstance
@@ -52,6 +68,7 @@ func openBundle(_ bundle: URL, newInstance: Bool, login: Bool = false) async thr
     guard app.bundleURL?.resolvingSymlinksInPath().path == bundle.path else {
         throw SmokeFailure("Launch Services returned a different installation.")
     }
+    log("Launch Services acknowledged installed bundle pid=\(app.processIdentifier) newInstance=\(newInstance) login=\(login)")
     return app
 }
 
@@ -74,6 +91,7 @@ func clickOwnMenuBarItem(_ app: NSRunningApplication) -> Bool {
     return true
 }
 
+@MainActor
 func verifyFinderRecall(_ app: NSRunningApplication, bundle: URL) async throws {
     let recalled = try await openBundle(bundle, newInstance: false)
     guard recalled.processIdentifier == app.processIdentifier else {
@@ -83,15 +101,49 @@ func verifyFinderRecall(_ app: NSRunningApplication, bundle: URL) async throws {
     print("Finder/Launch Services recall displayed the compact bar in the same running process.")
 }
 
-func terminate(_ app: NSRunningApplication) async throws {
-    app.terminate()
-    for _ in 0..<10 where !app.isTerminated { try await Task.sleep(nanoseconds: 500_000_000) }
-    if !app.isTerminated { app.forceTerminate() }
-    for _ in 0..<10 where !app.isTerminated { try await Task.sleep(nanoseconds: 500_000_000) }
-    guard app.isTerminated else { throw SmokeFailure("The installed validation instance did not exit.") }
+// Never signal a reused PID. Read the live executable directly from the kernel,
+// and restrict cleanup to the executable inside the verified temporary bundle.
+func ownedProcess(_ pid: pid_t, executable: URL) throws -> Bool {
+    guard isRunning(pid) else { return false }
+    var bytes = [CChar](repeating: 0, count: 4096)
+    let size = bytes.withUnsafeMutableBytes { proc_pidpath(pid, $0.baseAddress, UInt32($0.count)) }
+    guard size > 0 else {
+        if !isRunning(pid) { return false }
+        throw SmokeFailure("Cannot identify the executable of the remaining PID.")
+    }
+    let current = URL(fileURLWithPath: String(cString: bytes)).resolvingSymlinksInPath()
+    return current.path == executable.path
 }
 
+@MainActor
+func terminate(_ app: NSRunningApplication, executable: URL) async throws {
+    let pid = app.processIdentifier
+    guard try ownedProcess(pid, executable: executable) else { return }
+    let requested = app.terminate()
+    log("Cleanup requested pid=\(pid) AppKitAccepted=\(requested)")
+    for signal in [SIGTERM, SIGKILL] {
+        for _ in 0..<10 {
+            if try !ownedProcess(pid, executable: executable) { return }
+            try await Task.sleep(nanoseconds: 500_000_000)
+        }
+        if try ownedProcess(pid, executable: executable) {
+            log("Cleanup of the verified installed executable pid=\(pid) signal=\(signal)")
+            _ = kill(pid, signal)
+        }
+    }
+    for _ in 0..<10 {
+        if try !ownedProcess(pid, executable: executable) { return }
+        try await Task.sleep(nanoseconds: 500_000_000)
+    }
+    throw SmokeFailure("The verified installed validation instance did not exit.")
+}
+
+@MainActor
 func validate(_ bundle: URL, login: Bool) async throws {
+    guard let executable = Bundle(url: bundle)?.executableURL?.resolvingSymlinksInPath() else {
+        throw SmokeFailure("Cannot identify the installed executable.")
+    }
+    log("Checking installed app launch mode=\(login ? "login" : "normal")")
     let app = try await openBundle(bundle, newInstance: true, login: login)
     do {
         try await requireWindow(app, visible: !login)
@@ -108,11 +160,13 @@ func validate(_ bundle: URL, login: Bool) async throws {
                 print("Menu-bar click pending: event-post access or a unique process-owned status item was unavailable.")
             }
         }
-    } catch {
-        try await terminate(app)
-        throw error
+    } catch let observationError {
+        log("Window observation failed: " + observationError.localizedDescription)
+        do { try await terminate(app, executable: executable) }
+        catch { log("Cleanup also failed: " + error.localizedDescription) }
+        throw observationError
     }
-    try await terminate(app)
+    try await terminate(app, executable: executable)
 }
 
 let bundle = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true).resolvingSymlinksInPath()
