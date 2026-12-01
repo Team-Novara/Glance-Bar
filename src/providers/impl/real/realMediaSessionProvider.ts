@@ -4,10 +4,7 @@ import {
   onMediaSessionChanged,
   type MediaSessionChangedPayload,
 } from "../../../runtime/system/systemMonitorRuntime";
-import {
-  loadTauriMediaSessionStatus,
-  type TauriMediaSessionStatus,
-} from "../../../runtime/tauri/tauriRuntime";
+import { loadTauriMediaSessionStatus, getTauriInvoke } from "../../../runtime/tauri/tauriRuntime";
 import { MEDIA_DISPLAY_WINDOW_MS, formatMediaTime } from "../../../shared/lib/mediaTime";
 import { createProviderShell } from "../../core/providerShell";
 import type { HubProvider, HubProviderCapability, HubProviderMetadata } from "../../core/types";
@@ -30,6 +27,7 @@ function mediaPayloadToEvent(payload: MediaSessionChangedPayload): HubEvent {
     progress: payload.progress,
     payload: {
       available: payload.available,
+      controllable: payload.controllable,
       playbackStatus: payload.playbackStatus,
       progress: payload.progress,
       positionMs: payload.positionMs,
@@ -41,20 +39,6 @@ function mediaPayloadToEvent(payload: MediaSessionChangedPayload): HubEvent {
       timeLabel: formatMediaTime(payload.positionMs, payload.durationMs),
       code: payload.code,
     },
-  };
-}
-
-function statusToPayload(status: TauriMediaSessionStatus): MediaSessionChangedPayload {
-  return {
-    available: status.available,
-    playbackStatus: status.playbackStatus,
-    progress: status.progress,
-    positionMs: status.positionMs,
-    durationMs: status.durationMs,
-    title: status.title,
-    artist: status.artist,
-    code: status.code,
-    checkedAt: status.checkedAt,
   };
 }
 
@@ -71,17 +55,21 @@ export function createRealMediaSessionProvider(): HubProvider {
     mock: false,
   };
 
-  const capabilities: HubProviderCapability[] = [
-    { id: "media", kind: "media", origin: "real", support: "available" },
-  ];
+  const capability: HubProviderCapability = {
+    id: "media",
+    kind: "media",
+    origin: "real",
+    support: getTauriInvoke() ? "preflight" : "unsupported",
+  };
 
   return createProviderShell({
     metadata,
-    capabilities,
+    capabilities: [capability],
 
     start(handle) {
       const generation = ++listenerGeneration;
       lastPublishedCheckedAt = undefined;
+      capability.support = getTauriInvoke() ? "preflight" : "unsupported";
 
       const publishObservation = (
         payload: MediaSessionChangedPayload,
@@ -99,6 +87,13 @@ export function createRealMediaSessionProvider(): HubProvider {
           return;
         }
         lastPublishedCheckedAt = payload.checkedAt;
+        if (payload.code === "unsupported") {
+          capability.support = "unsupported";
+        } else if (payload.code !== "provider-failed" && payload.code !== "sta-timeout") {
+          // An idle player registry still supports observation. A transient read
+          // failure leaves the last confirmed capability in place.
+          capability.support = "available";
+        }
         handle.emit([mediaPayloadToEvent(payload)]);
       };
 
@@ -110,8 +105,7 @@ export function createRealMediaSessionProvider(): HubProvider {
           if (!result.ok || !result.status) {
             return;
           }
-          const payload = statusToPayload(result.status);
-          publishObservation(payload, "initial");
+          publishObservation(result.status, "initial");
         })
         .catch(() => {
           // Initial fetch failed — non-critical, the listener below will
