@@ -1,5 +1,6 @@
 {
   "common": {
+    "noActivity": "当前无活动",
     "enabled": "当前已开启",
     "disabled": "当前已关闭"
   },

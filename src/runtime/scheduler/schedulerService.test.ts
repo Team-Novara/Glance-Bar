@@ -132,17 +132,14 @@ describe("schedulerService", () => {
     // Without preference, the priority logic should pick `focus` (highest of active).
     assert.equal(service.getSnapshot().kind, "focus");
 
-    // The service checks `isWithinWindow(preferredUntil, now, PREFERRED * 4)` — i.e.
-    // `until` must be in the past within the window. Pass `now - 10s` (well inside
-    // the 80s window) so the pin takes effect on the next tick.
-    const preferredUntil = now - 10_000;
+    const preferredUntil = now + DESKTOP_STATUS_PREFERRED_WINDOW_MS;
     service.setPreferred("media", preferredUntil);
     assert.equal(service.getSnapshot().kind, "media", "setPreferred should pin the preferred kind");
     assert.ok(listener.mock.calls.length >= 1);
   });
 
   it("clearPreferred() releases the pin and the scheduler re-evaluates priority", () => {
-    service.setPreferred("media", now - 10_000);
+    service.setPreferred("media", now + 10_000);
     service.updateKinds(["focus", "media", "update"], [...ALL_KINDS]);
     assert.equal(service.getSnapshot().kind, "media");
 
@@ -155,8 +152,7 @@ describe("schedulerService", () => {
   });
 
   it("setPreferred() does not pin a kind that is not in the available set", () => {
-    // Pass an `until` in the past within the window so the pin would otherwise take effect.
-    service.setPreferred("download", now - 10_000);
+    service.setPreferred("download", now + 10_000);
     // Pass an available set that does NOT include `download`. The pin should not hold.
     service.updateKinds(["focus", "media"], FOCUS_AVAILABLE);
     // focus is the highest-priority active available kind; download pin is ignored.

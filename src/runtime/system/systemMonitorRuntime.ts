@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 
 import type { DownloadObservation, FocusAssistCode, MediaSessionCode } from "@/entities";
+import { isOptionalNonNegativeNumber } from "@/shared/lib/runtimeGuards";
 
 import { getTauriInvoke, type TauriInvoke } from "../tauri/tauriRuntime";
 
@@ -212,13 +213,11 @@ export function parseMediaSessionChangedPayload(
     return undefined;
   }
 
-  const positionMs = record.positionMs;
-  const durationMs = record.durationMs;
+  const positionMs = record.positionMs ?? undefined;
+  const durationMs = record.durationMs ?? undefined;
   if (
-    (positionMs !== undefined &&
-      (typeof positionMs !== "number" || !Number.isFinite(positionMs) || positionMs < 0)) ||
-    (durationMs !== undefined &&
-      (typeof durationMs !== "number" || !Number.isFinite(durationMs) || durationMs < 0)) ||
+    !isOptionalNonNegativeNumber(positionMs) ||
+    !isOptionalNonNegativeNumber(durationMs) ||
     (record.title !== undefined && typeof record.title !== "string") ||
     (record.artist !== undefined && typeof record.artist !== "string")
   ) {

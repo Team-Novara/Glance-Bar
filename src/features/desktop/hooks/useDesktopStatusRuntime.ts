@@ -6,38 +6,29 @@ import type {
   HubEvent,
   HubStoreState,
   SystemPerformanceMetric,
-  SystemPerformancePayload,
+  SystemPerformanceSourceQuality,
 } from "@/entities";
-import { DESKTOP_STATUS_TEMPLATE_ORDER } from "@/entities/status/config";
-import i18n from "@/i18n";
+import {
+  createDesktopResidentState,
+  DESKTOP_STATUS_TEMPLATE_ORDER,
+} from "@/entities/status/config";
 import type { ProviderManager } from "@/providers";
 import type { ProviderRegistryRecord } from "@/providers";
 import { projectPrivacySafeDiagnosticEvents } from "@/providers";
 import { DESKTOP_STATUS_PREFERRED_WINDOW_MS } from "@/runtime/scheduler/schedulerService";
 import { aggregateDesktopStatusInput } from "@/state/desktopStatusAggregation";
-import { resolveDesktopStatusState } from "@/state/desktopStatusState";
+import { isPreferenceActive } from "@/state/desktopStatusScheduler";
 
 import {
   defaultDesktopRuntimeDependencies,
   type DesktopRuntimeDependencies,
 } from "./desktopRuntimeDependencies";
 
-function systemPayloadToMetrics(payload: SystemPerformancePayload): SystemPerformanceMetric[] {
-  return [
-    { id: "cpu", label: "CPU", value: payload.cpu, tone: "blue" },
-    { id: "memory", label: i18n.t("metrics.memory"), value: payload.memory, tone: "violet" },
-    {
-      id: "download",
-      label: i18n.t("metrics.download"),
-      value: payload.downloadSpeed,
-      tone: "cyan",
-    },
-    { id: "upload", label: i18n.t("metrics.upload"), value: payload.uploadSpeed, tone: "emerald" },
-  ];
-}
+export type DesktopCard =
+  DesktopStatusState | { kind: Exclude<DesktopStatusKind, "resident">; unobserved: true };
 
 export type UseDesktopStatusRuntimeResult = {
-  resolvedState: DesktopStatusState;
+  resolvedState: DesktopCard;
   activeKinds: DesktopStatusKind[];
   activeStatusKind: DesktopStatusKind | null;
   preferredUntil: number | undefined;
@@ -62,7 +53,7 @@ export type UseDesktopStatusRuntimeResult = {
  */
 export function useDesktopStatusRuntime(
   metrics: SystemPerformanceMetric[],
-  systemPerformanceSourceQuality: string,
+  systemPerformanceSourceQuality: SystemPerformanceSourceQuality,
   dependencies: DesktopRuntimeDependencies = defaultDesktopRuntimeDependencies,
 ): UseDesktopStatusRuntimeResult {
   // Lazy useState initializers (not `useRef(factory())`, which would invoke
@@ -85,7 +76,7 @@ export function useDesktopStatusRuntime(
   });
   const [activeStatusKind, setActiveStatusKind] = useState<DesktopStatusKind | null>(null);
   const [preferredUntil, setPreferredUntil] = useState<number | undefined>(undefined);
-  const [, setScheduledKind] = useState<DesktopStatusKind>("resident");
+  const [scheduledKind, setScheduledKind] = useState<DesktopStatusKind>("resident");
   const [diagnosticEvents, setDiagnosticEvents] = useState<HubEvent[]>([]);
 
   const [providerRecords, setProviderRecords] = useState<ProviderRegistryRecord[]>(() =>
@@ -156,44 +147,36 @@ export function useDesktopStatusRuntime(
     [hubState],
   );
 
-  const busMetrics = useMemo(
-    () =>
-      hubState.systemPerformance ? systemPayloadToMetrics(hubState.systemPerformance) : undefined,
-    [hubState.systemPerformance],
-  );
-  const effectiveMetrics = busMetrics ?? metrics;
-  const effectiveQuality = hubState.systemPerformance?.quality ?? systemPerformanceSourceQuality;
+  useEffect(() => {
+    scheduler.updateKinds(aggregatedStatus.activeKinds, aggregatedStatus.availableKinds ?? []);
+  }, [aggregatedStatus, scheduler]);
 
-  const now = Date.now();
+  useEffect(() => {
+    if (activeStatusKind && preferredUntil !== undefined) {
+      scheduler.setPreferred(activeStatusKind, preferredUntil);
+    } else {
+      scheduler.clearPreferred();
+    }
+  }, [activeStatusKind, preferredUntil, scheduler]);
 
-  scheduler.updateKinds(aggregatedStatus.activeKinds, aggregatedStatus.availableKinds ?? []);
-
-  if (activeStatusKind && preferredUntil && preferredUntil > now) {
-    scheduler.setPreferred(activeStatusKind, preferredUntil);
-  } else {
-    scheduler.clearPreferred();
-  }
-
-  const schedulerSnapshot = scheduler.getSnapshot();
-  const resolvedState = resolveDesktopStatusState({
-    metrics: effectiveMetrics,
-    systemPerformanceSourceStatus: {
-      quality: effectiveQuality as "live" | "fallback" | "stale" | "unavailable",
-    },
-    activeKinds: aggregatedStatus.activeKinds,
-    availableKinds: aggregatedStatus.availableKinds,
-    states: aggregatedStatus.states,
-    preferredKind: schedulerSnapshot.kind,
-    preferredUntil: now + DESKTOP_STATUS_PREFERRED_WINDOW_MS * 4,
-    now,
-  });
+  // An explicitly selected guest can outlive its observation. Keep that card
+  // available without falling back to the illustrative showcase template.
+  const observedState = aggregatedStatus.states?.[scheduledKind];
+  const resolvedState: DesktopCard =
+    observedState ??
+    (scheduledKind === "resident"
+      ? {
+          ...createDesktopResidentState(metrics),
+          sourceStatus: { quality: systemPerformanceSourceQuality },
+        }
+      : { kind: scheduledKind, unobserved: true });
 
   useEffect(() => {
     if (preferredUntil === undefined) {
       return;
     }
 
-    if (preferredUntil <= Date.now()) {
+    if (!isPreferenceActive(preferredUntil, Date.now())) {
       setPreferredUntil(undefined);
       setActiveStatusKind(null);
       return;
