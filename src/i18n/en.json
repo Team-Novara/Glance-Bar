@@ -222,7 +222,7 @@
     "controlFailed": "Couldn't control playback"
   },
   "notFound": {
-    "title": "Cober page not found",
+    "title": "Page not found",
     "openDesktop": "Open /desktop"
   },
   "focus": {
