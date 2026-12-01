@@ -1,24 +1,56 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+executable=/usr/bin/glance-bar
+desktop='/usr/share/applications/Glance Bar.desktop'
+
+installed_pid() {
+  local pid
+  for pid in $(pgrep -u "$UID" -x glance-bar); do
+    if [[ $(readlink "/proc/$pid/exe") == "$executable" ]]; then
+      echo "$pid"
+      return 0
+    fi
+  done
+  return 1
+}
+
 # The nested invocation runs as the invoking user on an isolated X11 desktop.
 if [[ ${1:-} == --desktop ]]; then
   openbox >"$XDG_RUNTIME_DIR/openbox.log" 2>&1 &
   wm_pid=$!
-  /usr/bin/app &
-  app_pid=$!
+  app_pid=''
   cleanup_desktop() {
-    kill "$app_pid" "$wm_pid" 2>/dev/null || true
-    wait "$app_pid" "$wm_pid" 2>/dev/null || true
+    if [[ -n "$app_pid" && $(readlink "/proc/$app_pid/exe") == "$executable" ]]; then
+      kill "$app_pid" 2>/dev/null || true
+    fi
+    kill "$wm_pid" 2>/dev/null || true
+    wait "$wm_pid" 2>/dev/null || true
   }
   trap cleanup_desktop EXIT
+  if [[ ${MPRIS_VALIDATION:-0} == 1 ]]; then
+    # Enable the native WebKit accessibility bridge before the product starts.
+    unset NO_AT_BRIDGE
+    gsettings set org.gnome.desktop.interface toolkit-accessibility true
+    gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus \
+      --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled '<true>'
+  fi
+  gio launch "$desktop"
   for ((i=0; i<45; i++)); do
-    kill -0 "$app_pid" "$wm_pid"
-    if xdotool search --all --onlyvisible --pid "$app_pid" --name '^Glance Bar$' >/dev/null; then
-      sleep 3
-      xdotool search --all --onlyvisible --pid "$app_pid" --name '^Glance Bar$' >/dev/null
-      echo "Installed /usr/bin/app (PID $app_pid) owns a visible Glance Bar window under X11."
-      exit 0
+    kill -0 "$wm_pid"
+    if [[ -z "$app_pid" ]]; then app_pid=$(installed_pid || true); fi
+    if [[ -n "$app_pid" ]]; then
+      [[ $(readlink "/proc/$app_pid/exe") == "$executable" ]]
+      if xdotool search --all --onlyvisible --pid "$app_pid" --name '^Glance Bar$' >/dev/null; then
+        sleep 3
+        [[ $(readlink "/proc/$app_pid/exe") == "$executable" ]]
+        xdotool search --all --onlyvisible --pid "$app_pid" --name '^Glance Bar$' >/dev/null
+        echo "$desktop launched $executable (PID $app_pid), which owns a visible Glance Bar window under X11."
+        if [[ ${MPRIS_VALIDATION:-0} == 1 ]]; then
+          timeout --kill-after=5s 150s /usr/bin/python3 "$(dirname "$0")/smoke-installed-mpris.py" "$app_pid"
+        fi
+        exit 0
+      fi
     fi
     sleep 1
   done
@@ -29,7 +61,7 @@ fi
 package=$(realpath "${1:?pass the deb path}")
 name=$(dpkg-deb -f "$package" Package)
 [[ "$name" == glance-bar && $(dpkg-deb -f "$package" Architecture) == amd64 ]]
-if [[ -e /usr/bin/app ]] || dpkg-query -W -f='${db:Status-Status}' "$name" 2>/dev/null | grep -qx installed; then
+if [[ -e "$executable" || -e "$desktop" ]] || dpkg-query -W -f='${db:Status-Status}' "$name" 2>/dev/null | grep -qx installed; then
   echo "An installation already exists. Use a clean Ubuntu test machine." >&2
   exit 1
 fi
@@ -41,10 +73,22 @@ cleanup() {
 }
 trap cleanup EXIT
 sudo apt-get install -y "$package"
-dpkg-query -L "$name" | grep -Fx /usr/bin/app
-[[ -x /usr/bin/app ]]
-export XDG_CONFIG_HOME="$state/config" XDG_DATA_HOME="$state/data" XDG_RUNTIME_DIR="$state/runtime"
-mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
+files=$(dpkg-query -L "$name")
+grep -Fx "$executable" <<< "$files"
+grep -Fx "$desktop" <<< "$files"
+if grep -Fxq '/usr/bin/app' <<< "$files"; then
+  echo "The package still claims the generic /usr/bin/app." >&2
+  exit 1
+fi
+[[ -x "$executable" ]]
+grep -Ex 'Exec=(/usr/bin/)?glance-bar( %[fFuU])?' "$desktop"
+icon=$(sed -n 's/^Icon=//p' "$desktop")
+[[ "$icon" =~ ^[A-Za-z0-9_.-]+$ ]]
+icon_file="/usr/share/icons/hicolor/32x32/apps/$icon.png"
+grep -Fx "$icon_file" <<< "$files"
+[[ -s "$icon_file" ]]
+export XDG_CONFIG_HOME="$state/config" XDG_DATA_HOME="$state/data" XDG_CACHE_HOME="$state/cache" XDG_RUNTIME_DIR="$state/runtime"
+mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
 mkdir -m 700 "$XDG_RUNTIME_DIR"
 export GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
 if ! bwrap --ro-bind / / --unshare-user /usr/bin/true >/dev/null 2>&1; then
@@ -52,8 +96,8 @@ if ! bwrap --ro-bind / / --unshare-user /usr/bin/true >/dev/null 2>&1; then
   export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
   echo "WebKit sandbox disabled for this isolated smoke process: user namespace probe failed."
 fi
-dbus-run-session -- xvfb-run -a --server-args="-screen 0 1280x800x24" bash "$0" --desktop
+xvfb-run -a --server-args="-screen 0 1280x800x24" dbus-run-session -- bash "$0" --desktop
 cleanup
 trap - EXIT
-[[ ! -e /usr/bin/app ]]
+[[ ! -e "$executable" && ! -e "$desktop" ]]
 echo "Package purged. Installed executable removed."
