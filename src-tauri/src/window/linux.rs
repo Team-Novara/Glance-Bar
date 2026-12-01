@@ -31,6 +31,16 @@ const LINUX_WINDOW_ENABLED: bool =
 pub struct LinuxPolicy;
 
 #[cfg(target_os = "linux")]
+pub(crate) fn policy_support<R: tauri::Runtime>(
+    window: Option<&WebviewWindow<R>>,
+) -> crate::types::WindowPolicySupport {
+    if !LINUX_WINDOW_ENABLED || window.and_then(ewmh::window_xid).is_none() {
+        return Default::default();
+    }
+    ewmh::advertised_policy().unwrap_or_default()
+}
+
+#[cfg(target_os = "linux")]
 impl PlatformWindowPolicy for LinuxPolicy {
     fn disable_shadow(_window: &WebviewWindow, _shutdown: Arc<AtomicBool>) {
         // Deliberate no-op, gated or not: shadow suppression on Linux is a
@@ -431,9 +441,41 @@ mod ewmh {
     /// implements rwh 0.6 `HasWindowHandle` for `WebviewWindow`; on the
     /// X11/XWayland GTK backend that handle carries the XID as a cached
     /// toolkit value — no X round trip happens here.
-    pub(super) fn window_xid(window: &WebviewWindow) -> Option<Window> {
+    pub(super) fn window_xid<R: tauri::Runtime>(window: &WebviewWindow<R>) -> Option<Window> {
         let handle = window.window_handle().ok()?;
         xid_from_raw_window_handle(handle.as_raw())
+    }
+
+    fn supported_atoms(connection: &RustConnection, root: Window) -> Option<Vec<Atom>> {
+        let supported = intern_existing_atom(connection, "_NET_SUPPORTED")?;
+        read_atom_list(connection, root, supported)
+    }
+
+    fn advertised(connection: &RustConnection, supported: &[Atom], name: &str) -> bool {
+        intern_existing_atom(connection, name).is_some_and(|atom| supported.contains(&atom))
+    }
+
+    pub(super) fn advertised_policy() -> Option<crate::types::WindowPolicySupport> {
+        with_x11_exchange(|connection, root| {
+            let supported = supported_atoms(connection, root)?;
+            let always_float = [
+                NAME_NET_WM_STATE,
+                NAME_NET_WM_STATE_ABOVE,
+                NAME_NET_WM_STATE_BELOW,
+            ]
+            .iter()
+            .all(|name| advertised(connection, &supported, name));
+            // Parking the overlay needs the stacking states even if the WM
+            // can independently identify a fullscreen X11 client.
+            let avoid_fullscreen = always_float
+                && [NAME_NET_ACTIVE_WINDOW, NAME_NET_WM_STATE_FULLSCREEN]
+                    .iter()
+                    .all(|name| advertised(connection, &supported, name));
+            Some(crate::types::WindowPolicySupport {
+                always_float,
+                avoid_fullscreen,
+            })
+        })
     }
 
     /// Apply the tool-window style: replace `_NET_WM_WINDOW_TYPE` with
@@ -502,6 +544,14 @@ mod ewmh {
             let state = intern_existing_atom(connection, NAME_NET_WM_STATE)?;
             let above = intern_existing_atom(connection, ZOrderState::Above.atom_name())?;
             let below = intern_existing_atom(connection, ZOrderState::Below.atom_name())?;
+
+            let supported = supported_atoms(connection, root)?;
+            if ![state, above, below]
+                .iter()
+                .all(|atom| supported.contains(atom))
+            {
+                return None;
+            }
 
             for transition in z_order_transitions(floating) {
                 let property_atom = match transition.state {

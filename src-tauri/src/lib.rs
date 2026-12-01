@@ -75,12 +75,22 @@ fn create_status_center_menu<R: tauri::Runtime>(
     let labels = crate::tray::status_center_menu_labels(AppLanguage::from_stored(
         preferences.language.as_deref(),
     ));
+    #[cfg(target_os = "linux")]
+    let window_policy =
+        crate::window::linux::policy_support(app.get_webview_window(STATUS_WINDOW_LABEL).as_ref());
+    #[cfg(not(target_os = "linux"))]
+    let window_policy = WindowPolicySupport {
+        always_float: true,
+        avoid_fullscreen: true,
+    };
     let always_float = CheckMenuItemBuilder::with_id(MENU_ALWAYS_FLOAT, labels.always_float)
-        .checked(preferences.always_float)
+        .enabled(window_policy.always_float)
+        .checked(window_policy.always_float && preferences.always_float)
         .build(app)?;
     let avoid_fullscreen =
         CheckMenuItemBuilder::with_id(MENU_AVOID_FULLSCREEN, labels.avoid_fullscreen)
-            .checked(preferences.avoid_fullscreen)
+            .enabled(window_policy.avoid_fullscreen)
+            .checked(window_policy.avoid_fullscreen && preferences.avoid_fullscreen)
             .build(app)?;
     let lock_position = CheckMenuItemBuilder::with_id(MENU_LOCK_POSITION, labels.lock_position)
         .checked(preferences.lock_position)
@@ -99,6 +109,7 @@ fn create_status_center_menu<R: tauri::Runtime>(
         .build()?;
 
     Ok(StatusCenterMenuItems {
+        window_policy,
         menu,
         always_float,
         avoid_fullscreen,
@@ -379,7 +390,29 @@ pub fn run() {
                 Some(vec!["--minimized"]),
             ))?;
 
-            let preferences = crate::preferences::load_status_center_preferences(app.handle());
+            let mut preferences = crate::preferences::load_status_center_preferences(app.handle());
+            let status_window = app.get_webview_window(STATUS_WINDOW_LABEL);
+            if let Some(window) = status_window.as_ref() {
+                let restored = crate::commands::window::restore_status_window_position_for_window(
+                    window,
+                    preferences.window_position.as_ref(),
+                );
+                match (restored, preferences.window_position.as_mut()) {
+                    (Ok(Some(position)), Some(saved)) if position != *saved => {
+                        *saved = position;
+                        if let Err(error) = crate::preferences::persist_status_center_preferences(
+                            app.handle(),
+                            &preferences,
+                        ) {
+                            log::warn!("Could not save recovered status window position: {error}");
+                        }
+                    }
+                    (Err(error), _) => {
+                        log::warn!("Could not restore status window position: {error}")
+                    }
+                    _ => {}
+                }
+            }
             let menu_items = create_status_center_menu(app.handle(), &preferences)?;
             crate::tray::attach_tray(app.handle(), &preferences, toggle_status_center_window)?;
 
@@ -388,17 +421,13 @@ pub fn run() {
                 state.menu_items = Some(menu_items);
             }
 
-            if let Some(window) = app.get_webview_window(STATUS_WINDOW_LABEL) {
+            if let Some(window) = status_window {
                 crate::commands::window::disable_dwm_window_shadow(&window, shadow_shutdown);
                 if let Err(error) =
                     crate::commands::window::apply_overlay_preferences(app.handle(), &preferences)
                 {
                     log::warn!("Could not restore native overlay preference: {error}");
                 }
-                let _ = crate::commands::window::restore_status_window_position_for_window(
-                    &window,
-                    preferences.window_position.as_ref(),
-                );
 
                 let app_handle = app.handle().clone();
                 window.on_window_event(move |event| {

@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSessionManager,
+    GlobalSystemMediaTransportControlsSessionPlaybackInfo,
     GlobalSystemMediaTransportControlsSessionPlaybackStatus,
 };
 
@@ -40,6 +41,7 @@ fn read_media_session_status_at_cached(
         return MediaSessionStatus {
             available: false,
             controllable: false,
+            supported_actions: None,
             playback_status: "unavailable",
             progress: 0,
             position_ms: None,
@@ -58,6 +60,7 @@ fn read_media_session_status_at_cached(
             return MediaSessionStatus {
                 available: false,
                 controllable: false,
+                supported_actions: None,
                 playback_status: "unavailable",
                 progress: 0,
                 position_ms: None,
@@ -76,6 +79,7 @@ fn read_media_session_status_at_cached(
             return MediaSessionStatus {
                 available: true,
                 controllable: false,
+                supported_actions: None,
                 playback_status: "unavailable",
                 progress: 0,
                 position_ms: None,
@@ -94,6 +98,7 @@ fn read_media_session_status_at_cached(
             return MediaSessionStatus {
                 available: true,
                 controllable: false,
+                supported_actions: None,
                 playback_status: "unavailable",
                 progress: 0,
                 position_ms: None,
@@ -106,12 +111,15 @@ fn read_media_session_status_at_cached(
         }
     };
 
+    let actions = supported_actions(&playback_info);
+    let controllable = actions.play || actions.pause || actions.previous || actions.next;
     let timeline = match session.GetTimelineProperties() {
         Ok(t) => t,
         Err(_) => {
             return MediaSessionStatus {
                 available: true,
-                controllable: true,
+                controllable,
+                supported_actions: Some(actions),
                 playback_status: playback_status_label(playback_status),
                 progress: 0,
                 position_ms: None,
@@ -153,7 +161,8 @@ fn read_media_session_status_at_cached(
 
     MediaSessionStatus {
         available: true,
-        controllable: true,
+        controllable,
+        supported_actions: Some(actions),
         playback_status: label,
         progress,
         position_ms,
@@ -162,6 +171,20 @@ fn read_media_session_status_at_cached(
         artist,
         code: "available",
         checked_at,
+    }
+}
+
+pub(crate) fn supported_actions(
+    info: &GlobalSystemMediaTransportControlsSessionPlaybackInfo,
+) -> MediaSupportedActions {
+    let Ok(controls) = info.Controls() else {
+        return MediaSupportedActions::default();
+    };
+    MediaSupportedActions {
+        play: controls.IsPlayEnabled().unwrap_or(false),
+        pause: controls.IsPauseEnabled().unwrap_or(false),
+        previous: controls.IsPreviousEnabled().unwrap_or(false),
+        next: controls.IsNextEnabled().unwrap_or(false),
     }
 }
 

@@ -5,8 +5,10 @@ param(
     [string]$InstallerName,
     [ValidateSet('chrome', 'msedge', 'firefox')][string]$DownloadBrowser,
     [ValidateSet('after-launch', 'at-launch')][string]$DownloadTiming = 'after-launch',
+    [switch]$ClipboardValidation,
     [string]$MediaObserver,
-    [switch]$FocusValidation
+    [switch]$FocusValidation,
+    [ValidateRange(0, 360)][int]$SoakMinutes = 0
 )
 $ErrorActionPreference = 'Stop'
 if ($DownloadTiming -eq 'at-launch' -and !$DownloadBrowser) { throw 'Startup validation requires a browser.' }
@@ -100,7 +102,16 @@ try {
             Assert-NoOtherApp 0
             Record 'Confirmed two held browser transfers and no product process immediately before launch.'
         }
+        if ($ClipboardValidation) {
+            & powershell.exe -STA -NoProfile -NonInteractive -File "$PSScriptRoot/observe-windows-clipboard.ps1" -Seed
+            if ($LASTEXITCODE -ne 0) { throw 'Could not seed the disposable clipboard before launch.' }
+        }
         $app = Start-Process -FilePath $product -WorkingDirectory $installDir -PassThru
+        if ($ClipboardValidation) {
+            & powershell.exe -STA -NoProfile -NonInteractive -File "$PSScriptRoot/observe-windows-clipboard.ps1" -ProductId $app.Id -CandidateCommit $CandidateCommit -InstallerSha256 $digest
+            if ($LASTEXITCODE -ne 0) { throw 'Installed clipboard validation failed.' }
+            Record 'Verified startup silence, private copy notice, same-text renewal, expiry, and silent clear and image copy.'
+        }
         if ($staged) {
             $pendingPid = Join-Path $work 'product-pid.tmp'
             [IO.File]::WriteAllText($pendingPid, $app.Id.ToString())
@@ -137,6 +148,10 @@ try {
                 if ($LASTEXITCODE -ne 0) { throw "$DownloadBrowser download-card validation failed." }
             }
             Record "Observed two $DownloadBrowser downloads, unconfirmed end and return to Resident in the installed product."
+        }
+        if ($SoakMinutes -gt 0) {
+            & "$PSScriptRoot/observe-windows-soak.ps1" -Product $app -Minutes $SoakMinutes -CandidateCommit $CandidateCommit -InstallerSha256 $digest
+            Record "Completed the $SoakMinutes-minute installed desktop soak with initial and midpoint download recovery."
         }
     } catch {
         # Keep the launch failure visible if uninstall also fails in the finally block.

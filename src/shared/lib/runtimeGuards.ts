@@ -1,4 +1,4 @@
-import type { ClipboardPayload, HubEvent } from "@/entities";
+import type { ClipboardPayload, HubEvent, MediaSupportedActions } from "@/entities";
 
 /**
  * Type guard: checks if a value is a non-null, non-array object.
@@ -30,6 +30,19 @@ export function isOptionalNonNegativeNumber(value: unknown): value is number | u
  */
 export function isOptionalRecord(value: unknown): boolean {
   return value === undefined || isRecord(value);
+}
+
+export function parseMediaSupportedActions(value: unknown): MediaSupportedActions | undefined {
+  if (!isRecord(value)) return undefined;
+  const { play, pause, previous, next } = value;
+  if (
+    typeof play !== "boolean" ||
+    typeof pause !== "boolean" ||
+    typeof previous !== "boolean" ||
+    typeof next !== "boolean"
+  )
+    return undefined;
+  return { play, pause, previous, next };
 }
 
 /** Allow only the timestamp, including when an older producer supplies text. */

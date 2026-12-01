@@ -105,6 +105,7 @@
     }
   },
   "settings": {
+    "windowPolicyUnavailable": "Unavailable in this desktop session.",
     "panel": {
       "ariaLabel": "Status Center Settings",
       "title": "Status Center Settings",

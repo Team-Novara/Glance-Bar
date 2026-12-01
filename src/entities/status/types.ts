@@ -28,9 +28,17 @@ export type DownloadObservation = {
   checkedAt: number;
 };
 
+export type MediaSupportedActions = {
+  play: boolean;
+  pause: boolean;
+  previous: boolean;
+  next: boolean;
+};
+
 export type MediaSessionPayload = {
   available: boolean;
   controllable?: boolean;
+  supportedActions?: MediaSupportedActions;
   playbackStatus: "playing" | "paused" | "unavailable" | "unsupported";
   progress: number;
   positionMs?: number;
@@ -133,6 +141,7 @@ export type HubStoreState = {
 
 export type MusicState = {
   controllable?: boolean;
+  supportedActions?: MediaSupportedActions;
   title: string;
   subtitle: string;
   time: string;
