@@ -92,8 +92,10 @@ it("shows the selected card immediately, renews its deadline and resumes automat
   });
   chooseMedia();
   act(() => {
-    media.mock.calls[0]![0]({
+    const ended = monitor.parseMediaSessionChangedPayload({
       available: false,
+      positionMs: null,
+      durationMs: null,
       playbackStatus: "unavailable",
       title: "",
       artist: "",
@@ -101,6 +103,8 @@ it("shows the selected card immediately, renews its deadline and resumes automat
       code: "no-session",
       checkedAt: Date.now(),
     });
+    expect(ended).toBeDefined();
+    media.mock.calls[0]![0](ended!);
   });
   await act(async () => {
     await vi.advanceTimersByTimeAsync(19_999);

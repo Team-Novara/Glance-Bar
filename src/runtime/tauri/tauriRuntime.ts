@@ -12,7 +12,7 @@ import type {
 
 import {
   isFiniteNumber,
-  isOptionalNumber,
+  isOptionalNonNegativeNumber,
   isRecord,
   parseHubEvents,
   snapshotHubEvent,
@@ -648,20 +648,20 @@ function parseMediaSessionStatus(value: unknown): TauriMediaSessionStatus | unde
     return undefined;
   }
 
+  const positionMs = value.positionMs ?? undefined;
+  const durationMs = value.durationMs ?? undefined;
   if (
     typeof value.available !== "boolean" ||
     !isMediaPlaybackStatus(value.playbackStatus) ||
     !isFiniteNumber(value.progress) ||
     !isMediaSessionCode(value.code) ||
     !isFiniteNumber(value.checkedAt) ||
-    !isOptionalNumber(value.positionMs) ||
-    !isOptionalNumber(value.durationMs)
+    !isOptionalNonNegativeNumber(positionMs) ||
+    !isOptionalNonNegativeNumber(durationMs)
   ) {
     return undefined;
   }
 
-  const positionMs = isFiniteNumber(value.positionMs) ? value.positionMs : undefined;
-  const durationMs = isFiniteNumber(value.durationMs) ? value.durationMs : undefined;
   const title = typeof value.title === "string" ? value.title : undefined;
   const artist = typeof value.artist === "string" ? value.artist : undefined;
 

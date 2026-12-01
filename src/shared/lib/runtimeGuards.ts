@@ -21,6 +21,10 @@ export function isOptionalNumber(value: unknown): boolean {
   return value === undefined || isFiniteNumber(value);
 }
 
+export function isOptionalNonNegativeNumber(value: unknown): value is number | undefined {
+  return value === undefined || (isFiniteNumber(value) && value >= 0);
+}
+
 /**
  * Checks if a value is undefined or a record.
  */

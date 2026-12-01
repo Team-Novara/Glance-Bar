@@ -1111,6 +1111,32 @@ describe("tauriRuntime.test", () => {
     assert.equal(result.diagnostic.detail, "guest provider boundary string");
   });
 
+  it("accepts a native ended session with null timeline fields and rejects invalid timelines", async () => {
+    const wire = {
+      available: false,
+      playbackStatus: "unavailable",
+      progress: 0,
+      positionMs: null,
+      durationMs: null,
+      title: "",
+      artist: "",
+      code: "no-session",
+      checkedAt: Date.now(),
+    };
+    const ended = await loadTauriMediaSessionStatus({ invoke: async () => wire });
+    assert.equal(ended.ok, true);
+    assert.equal(ended.status.positionMs, undefined);
+    assert.equal(ended.status.durationMs, undefined);
+    assert.equal(ended.event, undefined);
+    for (const positionMs of ["", false, -1, NaN]) {
+      const invalid = await loadTauriMediaSessionStatus({
+        invoke: async () => ({ ...wire, positionMs }),
+      });
+      assert.equal(invalid.ok, false);
+      assert.equal(invalid.diagnostic.code, "malformed");
+    }
+  });
+
   it("loads native media session status as a privacy-safe music event", async () => {
     const calls: string[] = [];
     const result = await loadTauriMediaSessionStatus({
