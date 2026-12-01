@@ -73,10 +73,10 @@ function Wait-Card([string]$phase, [long]$completionSince = -1) {
                 if ($completionSince -ge 0) {
                     $duration = $timer.ElapsedMilliseconds - $completionSince
                     $lastVisible = $lastCompletion - $completionSince
-                    Add-Observation 'completion-to-resident-ms' $duration
-                    Add-Observation 'last-visible-completion-ms' $lastVisible
+                    Add-Observation 'external-end-to-resident-ms' $duration
+                    Add-Observation 'external-end-to-last-visible-completion-ms' $lastVisible
                     # UIA samples follow the product's poll and animation frames.
-                    if ($lastVisible -lt 6000 -or $duration -gt 11000) { throw "Unexpected completion interval: last seen at $lastVisible ms, Resident at $duration ms." }
+                    if ($lastVisible -lt 6000 -or $duration -gt 13000) { throw "Unexpected completion interval: last seen at $lastVisible ms, Resident at $duration ms." }
                 }
                 return $view
             }
@@ -134,12 +134,13 @@ try {
     }
     Add-Observation 'read-only-card-stable' ([ordered]@{ sampledMs=$stable.ElapsedMilliseconds; samples=$samples; stopButtons=0 })
     Confirm-DeniedWriter
+    $externalEnd = $timer.ElapsedMilliseconds
     $writer.SetValue($FocusValueName, 0, [Microsoft.Win32.RegistryValueKind]::DWord)
     $source = Get-FocusRegistrySnapshot
     if (!$source.HadValue -or $source.Value -ne 0 -or $source.Kind -ne [Microsoft.Win32.RegistryValueKind]::DWord) { throw 'The external source did not end.' }
     Add-Observation 'source-ended-externally' 'The pre-existing test writer set DWORD 0; fresh SetValue access remained denied'
     $null = Wait-Card completion
-    $null = Wait-Card resident -completionSince $timer.ElapsedMilliseconds
+    $null = Wait-Card resident -completionSince $externalEnd
     $report.result = 'passed'
 } finally {
     try {
@@ -153,13 +154,13 @@ try {
             $probe = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($FocusRegistryPath, [Microsoft.Win32.RegistryKeyPermissionCheck]::ReadWriteSubTree, [Security.AccessControl.RegistryRights]::SetValue)
             if (!$probe) { throw 'Fresh SetValue access did not recover after removing the fixture rule.' }
             $probe.Dispose()
-            if ($actualAcl -cne $savedAcl) {
-                $splitBefore = $savedAcl.IndexOf('(')
-                $splitAfter = $actualAcl.IndexOf('(')
-                Add-Observation 'acl-comparison' ([ordered]@{ originalControl=$savedAcl.Substring(0,$splitBefore); restoredControl=$actualAcl.Substring(0,$splitAfter); originalRules=$originalRules; restoredRules=$restored.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]).Count; identicalRuleSequence=($savedAcl.Substring($splitBefore) -ceq $actualAcl.Substring($splitAfter)) })
-                throw 'The private registry ACL did not restore exactly.'
-            }
-            Add-Observation 'acl-restored' 'Restored the original access descriptor and verified equality'
+            # Windows can mark a previously untouched inherited DACL auto-inherited (AI)
+            # when the first explicit ACE is set. Require the original ordered ACEs and
+            # every other flag. The parent then checks that this test-created key is absent.
+            $descriptorEqual = $actualAcl -ceq $savedAcl
+            $onlyAutoInherited = $savedAcl.StartsWith('D:(') -and $actualAcl -ceq $savedAcl.Insert(2,'AI')
+            if (!$descriptorEqual -and !$onlyAutoInherited) { throw 'The ordered ACL entries or effective protection flags differed after removing the test rule.' }
+            Add-Observation 'acl-restored' ([ordered]@{ originalRuleCount=$originalRules; identicalOrderedRules=$true; originalSetValueAccessRestored=$true; windowsAddedAutoInheritedMarker=$onlyAutoInherited; sameDescriptor=$descriptorEqual })
         }
     } catch { $report.result = 'failed'; throw }
     finally {

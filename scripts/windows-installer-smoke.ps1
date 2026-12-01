@@ -85,6 +85,7 @@ try {
             . "$PSScriptRoot/fixtures/windows-focus-registry.ps1"
             $focusOriginal = Get-FocusRegistrySnapshot
             Record "QuietHours before fixture: key existed=$($focusOriginal.HadKey), NFPEnabled existed=$($focusOriginal.HadValue), original kind=$($focusOriginal.Kind)."
+            if ($focusOriginal.HadKey) { throw 'The read-only policy replay requires an absent QuietHours key so it changes permissions only on a test-created key.' }
             Clear-FocusFixtureValue
             if ((Get-FocusRegistrySnapshot).HadValue) { throw 'Could not prepare the unavailable Focus source before launch.' }
         }
@@ -119,7 +120,7 @@ try {
             if (!$sawWindow) { throw 'An installed WebView2 window is required to observe Focus.' }
             & powershell.exe -NoProfile -NonInteractive -File "$PSScriptRoot/observe-windows-focus-card.ps1" -ProductId $app.Id -CandidateCommit $CandidateCommit -InstallerSha256 $digest
             if ($LASTEXITCODE -ne 0) { throw 'Installed Windows Focus validation failed.' }
-            Record 'Observed read-only Focus with no Stop, external source end under the deny rule, timed completion, restored access descriptor and Resident.'
+            Record 'Observed read-only Focus with no Stop, external source end under the deny rule, timed completion, restored ordered access rules and Resident.'
         }
         if ($MediaObserver) {
             if (!$sawWindow) { throw 'An installed product window is required to observe media.' }
