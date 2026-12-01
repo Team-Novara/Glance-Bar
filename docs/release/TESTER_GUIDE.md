@@ -50,12 +50,14 @@ npm install
 npm run tauri -- dev
 ```
 
-### Packaged installer (to be completed when the candidate build exists)
+### Packaged installer
 
-Install, first-launch, and uninstall instructions for the packaged candidate
-will be added here once the build is produced and verified. Until then, treat
-installer behavior as untested and report anything you observe under "shell
-behavior" rather than assuming it is supported.
+When a Windows candidate is ready for testing, use the workflow run supplied by the release owner.
+
+1. Download and extract the `windows-x64-<commit>-attempt<N>` artifact from that run.
+2. Match the commit in `candidate.txt` to the requested test commit. From the extracted directory, run `Get-FileHash -Algorithm SHA256 -Path *.exe` in PowerShell and match the result to the SHA-256 in the workflow summary.
+3. Run the verified installer on the Windows x64 test machine, launch Glance Bar and follow the first-run and tray checks below. Record the commit, checksum, Windows version and any installer prompts in your report.
+4. At the end of the uninstall scenario, quit from the tray, uninstall Glance Bar from Windows Settings and confirm its process is gone.
 
 ### Record before every session
 
