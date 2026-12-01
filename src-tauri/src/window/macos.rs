@@ -21,7 +21,7 @@ impl PlatformWindowPolicy for MacPolicy {
             .map_err(|error| error.to_string())
     }
 
-    fn foreground_is_fullscreen() -> bool {
+    fn foreground_is_fullscreen(_window: &WebviewWindow) -> bool {
         // Glance Bar has no validated observer for another app's fullscreen Space.
         false
     }

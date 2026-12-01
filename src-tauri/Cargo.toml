@@ -15,6 +15,7 @@ default-run = "app"
 linux-downloads-validation = ["dep:dirs"]
 linux-mpris-validation = []
 linux-focus-validation = []
+linux-x11-window-validation = []
 macos-window-check = []
 
 [[example]]
