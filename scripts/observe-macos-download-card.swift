@@ -67,6 +67,7 @@ func accessibleWindow(_ pid: pid_t) throws -> AccessibleWindow {
 // Capture only the verified process's visible compact window. No desktop
 // capture or system privacy prompt is requested.
 @available(macOS 14.0, *)
+@MainActor
 func visualLabels(_ pid: pid_t) async throws -> [String] {
     let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
     guard let window = content.windows.first(where: {
@@ -103,8 +104,12 @@ func observedCard(_ labels: [String]) throws -> String {
 
 @main
 struct InstalledDownloadCard {
+    @MainActor
     static func main() async {
         do {
+            // ScreenCaptureKit uses WindowServer. Initialize AppKit on its main
+            // thread without activating a window or requesting any permission.
+            NSApplication.shared.setActivationPolicy(.prohibited)
             let args = CommandLine.arguments
             guard args.count == 4, let pid = Int32(args[1]) else { throw ObservationError("Expected PID, bundle and target card.") }
             let bundle = URL(fileURLWithPath: args[2]).resolvingSymlinksInPath()
@@ -119,15 +124,19 @@ struct InstalledDownloadCard {
             var lastMethod = ""
             var consecutive = 0
             var observed = Set<String>()
+            var sawAccessibleCard = false
+            var polls = 0
             while Date() < deadline {
                 guard let app = NSRunningApplication(processIdentifier: pid), app.bundleURL?.resolvingSymlinksInPath().path == bundle.path else {
                     throw ObservationError("The verified installed process no longer owns the bundle.")
                 }
+                polls += 1
                 var matched = ""
                 if ax {
                     let window = try accessibleWindow(pid)
                     let state = try observedCard(window.labels)
                     observed.insert("AX " + state)
+                    if state != "no labels" && state != "unrecognized" { sawAccessibleCard = true }
                     if state == expected {
                         if expected != "resident" && (window.webButtons > 0 || window.hasDownloadAction) {
                             throw ObservationError("An action button is exposed by the read-only download card.")
@@ -136,7 +145,9 @@ struct InstalledDownloadCard {
                             ? "accessibility (no web buttons)" : "accessibility text"
                     }
                 }
-                if matched.isEmpty, capture, #available(macOS 14.0, *) {
+                // The previous card is valid AX evidence while the product polls.
+                // Allow WebKit to change cards without starting a screen capture.
+                if matched.isEmpty, !sawAccessibleCard, (!ax || polls >= 6), capture, #available(macOS 14.0, *) {
                     let state = try observedCard(await visualLabels(pid))
                     observed.insert("OCR " + state)
                     if state == expected { matched = "window OCR (text only)" }
