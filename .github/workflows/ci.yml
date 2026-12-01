@@ -120,7 +120,7 @@ jobs:
       - name: Verify macOS native window levels
         if: matrix.os == 'macos-latest'
         timeout-minutes: 5
-        run: cargo run --locked --manifest-path src-tauri/Cargo.toml --example macos_window_level
+        run: cargo run --locked --manifest-path src-tauri/Cargo.toml --features macos-window-check --example macos_window_level
 
   build:
     name: build

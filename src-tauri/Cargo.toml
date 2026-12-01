@@ -11,6 +11,13 @@ default-run = "app"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
+[features]
+macos-window-check = []
+
+[[example]]
+name = "macos_window_level"
+required-features = ["macos-window-check"]
+
 [lib]
 name = "app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
