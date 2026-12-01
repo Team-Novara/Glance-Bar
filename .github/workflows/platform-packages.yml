@@ -29,6 +29,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - name: Type-check the macOS launch observer
+        if: runner.os == 'macOS'
+        run: xcrun swiftc -typecheck scripts/observe-installed-macos-app.swift
       - uses: actions/setup-node@v4
         with:
           node-version: 22
