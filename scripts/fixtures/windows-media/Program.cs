@@ -35,7 +35,7 @@ internal static class Program
     }
 
     private sealed record Card(bool Resident, bool FirstTitle, bool FirstArtist, bool SecondTitle, bool SecondArtist,
-        bool PausedLabel, bool Play, bool Pause, bool Previous, bool Next);
+        bool PausedLabel, bool Play, bool Pause, bool Previous, bool Next, bool HasPreviousButton, bool HasNextButton);
     private sealed record ProductView(Card Card, AutomationElement? Play, AutomationElement? Pause);
 
     private static ProductView ReadProduct(Process product)
@@ -52,7 +52,9 @@ internal static class Program
         var pause = Button("Pause", "暂停");
         var card = new Card(names.Contains("CPU") && (names.Contains("Memory") || names.Contains("内存")),
             names.Contains(FirstTitle), names.Contains(FirstArtist), names.Contains(SecondTitle), names.Contains(SecondArtist),
-            nodes.Any(n => n.Current.Name == "Paused"), play != null, pause != null, Button("Previous", "上一首") != null, Button("Next", "下一首") != null);
+            nodes.Any(n => n.Current.Name == "Paused"), play != null, pause != null, Button("Previous", "上一首") != null, Button("Next", "下一首") != null,
+            nodes.Any(n => n.Current.ControlType == ControlType.Button && n.Current.Name is "Previous" or "上一首"),
+            nodes.Any(n => n.Current.ControlType == ControlType.Button && n.Current.Name is "Next" or "下一首"));
         return new(card, play, pause);
     }
 
@@ -89,6 +91,9 @@ internal static class Program
                     && (second ? os.Count == 2 && os.Distinct && card.SecondTitle && card.SecondArtist && !card.FirstTitle :
                         os.Count == 1 && os.First && card.FirstArtist && !card.SecondTitle &&
                         (paused ? card.PausedLabel && card.Play : card.FirstTitle)) && !card.Resident;
+                matches &= card.HasPreviousButton == os.CanPrevious && card.HasNextButton == os.CanNext &&
+                    card.Previous == os.CanPrevious && card.Next == os.CanNext &&
+                    (paused ? card.Play == os.CanPlay : card.Pause == os.CanPause);
                 if (matches)
                 {
                     if (stage is not ("pause" or "resume")) return 0;

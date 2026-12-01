@@ -103,7 +103,15 @@ try {
   });
   if (!selfTest) await observe("baseline");
   const first = await startPlayer("chrome");
-  if (!selfTest) await observe("first");
+  if (!selfTest) {
+    await observe("first");
+    const code = await new Promise((resolve, reject) => {
+      const test = spawn(process.env.LIVE_COMMAND_TEST, ["--ignored", "--exact",
+        "commands::media::tests::refuses_unsupported_skips_in_the_live_chrome_fixture"], { stdio: "inherit" });
+      test.on("error", reject); test.on("exit", resolve);
+    });
+    assert.equal(code, 0, "The official current-source media command must refuse both unsupported skips");
+  }
   if (!selfTest && await observe("pause", [0, 4]) === 0) {
     await first.waitForFunction(() => document.querySelector("audio").paused);
     const resumed = await observe("resume", [0, 4]);
