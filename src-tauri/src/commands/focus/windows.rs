@@ -65,3 +65,41 @@ pub(super) fn stop_native_focus_session() -> Result<(), String> {
         _ => "Focus Assist setting is unavailable".to_owned(),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "scripts/test-windows-focus-access.ps1 sets up isolated writable and read-only keys"]
+    fn observes_access_and_stops_only_an_existing_writable_setting() {
+        let id = std::env::var("GLANCE_FOCUS_TEST_ID").unwrap();
+        assert_eq!(id.len(), 32);
+        assert!(id.bytes().all(|ch| ch.is_ascii_hexdigit()));
+        let base = format!(r"Software\GlanceBarFocusTest-{id}");
+        let path = |name: &str| format!(r"{base}\{name}");
+
+        let writable = path("Writable");
+        let state = observe(&writable).unwrap();
+        assert!(state.active && state.controllable);
+        assert_eq!(state.code, "available");
+        stop_at(&writable).unwrap();
+        assert!(!observe(&writable).unwrap().active);
+        stop_at(&writable).unwrap();
+
+        let read_only = path("ReadOnly");
+        let state = observe(&read_only).unwrap();
+        assert!(state.active && !state.controllable);
+        assert_eq!(state.code, "available");
+        assert_eq!(
+            stop_at(&read_only).unwrap_err().kind(),
+            io::ErrorKind::PermissionDenied
+        );
+        assert!(observe(&read_only).unwrap().active);
+
+        for name in ["MissingKey", "MissingValue", "MalformedValue"] {
+            assert!(observe(&path(name)).is_err());
+            assert!(stop_at(&path(name)).is_err());
+        }
+    }
+}
