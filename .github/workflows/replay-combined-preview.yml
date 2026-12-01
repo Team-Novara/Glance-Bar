@@ -17,17 +17,17 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 46685221681
-          artifact-ids: 15509012938
+          run-id: 46697184972
+          artifact-ids: 15515395417
           merge-multiple: true
           path: output/downloaded
       - name: Verify original source, Debian digest and complete feature manifest
         working-directory: output/downloaded
         run: |
           set -euo pipefail
-          grep -Fx '5adcf3777699b4750f869dc02621e8088d8c7b4c' commit.txt
+          grep -Fx '47cc97601d4daa7419f1971f0d53599729845758' commit.txt
           grep -Fx 'Glance Bar_1.0.0-desktop-preview_amd64.deb' filename.txt
-          grep -Fx 'aaa43f1af3e9195ca585dcc1395d99698b68a1b77f3d334c0a0fd0dc229d6853  Glance Bar_1.0.0-desktop-preview_amd64.deb' SHA256SUMS
+          grep -Fx '27e157a6d5650dd11194140e0fb2382d18c0b120d63b792c2d57b9f35df3eba2  Glance Bar_1.0.0-desktop-preview_amd64.deb' SHA256SUMS
           sha256sum --check SHA256SUMS
           diff -u <(printf '%s\n' linux-mpris-validation linux-focus-validation linux-downloads-validation linux-x11-window-validation) feature.txt
       - uses: actions/setup-node@v4
@@ -73,6 +73,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: smoke-original-ubuntu-preview-15509012938-attempt${{ github.run_attempt }}
+          name: smoke-accepted-ubuntu-preview-15515395417-attempt${{ github.run_attempt }}
           path: output/installed-preview.log
           if-no-files-found: ignore
