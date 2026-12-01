@@ -2,11 +2,17 @@ name: Linux and macOS validation packages
 
 on:
   workflow_dispatch:
+    inputs:
+      linux_desktop_preview:
+        description: Build only the four-feature Ubuntu x64 desktop preview
+        type: boolean
+        default: false
   push:
     branches: ["platform-build/**"]
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   package:
@@ -14,24 +20,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: ubuntu-24.04
-            target: x86_64-unknown-linux-gnu
-            bundle: deb
-            artifact: x86_64-unknown-linux-gnu
-          - runner: ubuntu-24.04
-            target: x86_64-unknown-linux-gnu
-            bundle: deb
-            artifact: x86_64-unknown-linux-gnu-mpris-validation
-          - runner: macos-15
-            target: aarch64-apple-darwin
-            bundle: app
-            artifact: aarch64-apple-darwin
-    runs-on: ${{ matrix.runner }}
+        artifact: >-
+          ${{ fromJSON((inputs.linux_desktop_preview || startsWith(github.ref, 'refs/heads/platform-build/linux-desktop-preview/'))
+            && '["x86_64-unknown-linux-gnu-desktop-preview"]'
+            || '["x86_64-unknown-linux-gnu","x86_64-unknown-linux-gnu-mpris-validation","aarch64-apple-darwin"]') }}
+    runs-on: ${{ matrix.artifact == 'aarch64-apple-darwin' && 'macos-15' || 'ubuntu-24.04' }}
     timeout-minutes: 60
     env:
-      TARGET: ${{ matrix.target }}
-      MPRIS_VALIDATION: ${{ matrix.artifact == 'x86_64-unknown-linux-gnu-mpris-validation' && '1' || '0' }}
+      TARGET: ${{ matrix.artifact == 'aarch64-apple-darwin' && 'aarch64-apple-darwin' || 'x86_64-unknown-linux-gnu' }}
+      DESKTOP_PREVIEW: ${{ endsWith(matrix.artifact, '-desktop-preview') && '1' || '0' }}
+      MPRIS_VALIDATION: ${{ endsWith(matrix.artifact, '-mpris-validation') && '1' || '0' }}
+      VALIDATION_FEATURES: >-
+        ${{ endsWith(matrix.artifact, '-desktop-preview')
+          && 'linux-mpris-validation,linux-focus-validation,linux-downloads-validation,linux-x11-window-validation'
+          || endsWith(matrix.artifact, '-mpris-validation') && 'linux-mpris-validation' || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,7 +47,7 @@ jobs:
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: ${{ env.TARGET }}
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
@@ -55,21 +57,29 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev bubblewrap dbus-x11 openbox xdotool xvfb xauth
       - name: Install the Xfce tray host and X11 window tools
-        if: runner.os == 'Linux' && env.MPRIS_VALIDATION == '0'
+        if: runner.os == 'Linux' && env.MPRIS_VALIDATION == '0' && env.DESKTOP_PREVIEW == '0'
         run: sudo apt-get install -y --no-install-recommends xfce4-panel wmctrl x11-utils at-spi2-core gir1.2-atspi-2.0 python3-gi gsettings-desktop-schemas
       - name: Install media and accessibility test tools
-        if: env.MPRIS_VALIDATION == '1'
+        if: env.VALIDATION_FEATURES != ''
         run: bash scripts/install-ubuntu-media-tools.sh at-spi2-core gir1.2-atspi-2.0 python3-gi gsettings-desktop-schemas
+      - name: Install preview observation tools
+        if: env.DESKTOP_PREVIEW == '1'
+        run: sudo apt-get install -y wmctrl x11-utils gir1.2-gtk-3.0 dconf-gsettings-backend
       - run: npm ci
+      - name: Install Chromium for the installed preview download check
+        if: env.DESKTOP_PREVIEW == '1'
+        run: npx playwright install --with-deps chromium
       - name: Build the standard distribution
-        if: env.MPRIS_VALIDATION == '0'
-        run: npm run tauri -- build --target "$TARGET" --bundles "${{ matrix.bundle }}" -- --locked
-      - name: Build the opt-in Linux MPRIS validation distribution
-        if: env.MPRIS_VALIDATION == '1'
+        if: env.VALIDATION_FEATURES == ''
+        run: npm run tauri -- build --target "$TARGET" --bundles "${{ runner.os == 'macOS' && 'app' || 'deb' }}" -- --locked
+      - name: Build the selected Linux validation distribution
+        if: env.VALIDATION_FEATURES != ''
         run: |
           base=$(node -p 'require("./src-tauri/tauri.conf.json").version.split(/[+-]/)[0]')
-          config=$(jq -cn --arg v "$base-mpris-validation" '{version: $v}')
-          npm run tauri -- build --target "$TARGET" --bundles deb --features linux-mpris-validation --config "$config" -- --locked
+          flavor=mpris-validation
+          if [[ "$DESKTOP_PREVIEW" == 1 ]]; then flavor=desktop-preview; fi
+          config=$(jq -cn --arg v "$base-$flavor" '{version: $v}')
+          npm run tauri -- build --target "$TARGET" --bundles deb --features "$VALIDATION_FEATURES" --config "$config" -- --locked
       - name: Prepare the distribution archive and record its identity
         shell: bash
         run: |
@@ -81,9 +91,11 @@ jobs:
             packages=("$bundle"/deb/*.deb)
             [[ ${#packages[@]} == 1 ]]
             filename=$(basename "${packages[0]}")
-            if [[ "$MPRIS_VALIDATION" == 1 ]]; then
-              dpkg-deb -f "${packages[0]}" Version | grep -F mpris-validation
-              echo "linux-mpris-validation" > output/package/feature.txt
+            if [[ -n "$VALIDATION_FEATURES" ]]; then
+              flavor=mpris-validation
+              if [[ "$DESKTOP_PREVIEW" == 1 ]]; then flavor=desktop-preview; fi
+              [[ $(dpkg-deb -f "${packages[0]}" Version) == *-"$flavor" ]]
+              tr ',' '\n' <<< "$VALIDATION_FEATURES" > output/package/feature.txt
             fi
             cp "${packages[0]}" "output/package/$filename"
           else
@@ -105,11 +117,27 @@ jobs:
           name: package-${{ matrix.artifact }}-${{ github.sha }}-attempt${{ github.run_attempt }}
           path: output/package/
           if-no-files-found: error
-      - uses: actions/download-artifact@v4
-        with:
-          artifact-ids: ${{ steps.distribution.outputs.artifact-id }}
-          merge-multiple: true
-          path: output/downloaded
+      - name: Download the published archive by immutable ID
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.distribution.outputs.artifact-id }}
+          ZIP_DIGEST: ${{ steps.distribution.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ && "${ZIP_DIGEST#sha256:}" =~ ^[a-fA-F0-9]{64}$ ]]
+          archive=$(mktemp "$RUNNER_TEMP/glance-package.XXXXXX")
+          trap 'rm -f "$archive"' EXIT
+          for delay in 0 2 4 8 16 30; do
+            sleep "$delay"
+            if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" >"$archive"; then
+              printf '%s  %s\n' "${ZIP_DIGEST#sha256:}" "$archive" | shasum -a 256 --check
+              unzip -q "$archive" -d output/downloaded
+              exit 0
+            fi
+          done
+          echo "The uploaded archive $ARTIFACT_ID did not become downloadable." >&2
+          exit 1
       - name: Check the downloaded package against the build
         shell: bash
         working-directory: output/downloaded
@@ -120,8 +148,8 @@ jobs:
           cmp filename.txt ../package/filename.txt
           shasum -a 256 --check SHA256SUMS
       - name: Verify the opt-in package feature manifest
-        if: env.MPRIS_VALIDATION == '1'
-        run: grep -Fx linux-mpris-validation output/downloaded/feature.txt
+        if: env.VALIDATION_FEATURES != ''
+        run: diff -u <(tr ',' '\n' <<< "$VALIDATION_FEATURES") output/downloaded/feature.txt
       - name: Install, launch and remove the downloaded package
         shell: bash
         run: |

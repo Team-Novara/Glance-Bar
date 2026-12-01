@@ -4,7 +4,7 @@
 
 - `/desktop`: the product-facing status-center window.
 - `/showcase`: a lazy-loaded demo and QA surface for visual and interaction review.
-- Settings: an in-window panel for display preference, autostart, provider health, and window controls.
+- Settings: an in-window panel for display preference, autostart, provider health, and window controls. If a start-at-login change fails, the switch keeps its last confirmed state and Settings announces a localized retry message.
 
 ## Visual direction
 
