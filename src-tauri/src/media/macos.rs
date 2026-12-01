@@ -389,6 +389,10 @@ mod now_playing {
 // (the gate-off contract returns before the platform branch), so these run on
 // every platform this module compiles for, including the Linux CI.
 // ---------------------------------------------------------------------------
+#[cfg(all(test, target_os = "macos"))]
+#[path = "macos_observation_probe.rs"]
+mod observation_probe;
+
 #[cfg(test)]
 mod tests {
     use super::mapping::{

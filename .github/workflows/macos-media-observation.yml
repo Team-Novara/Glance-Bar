@@ -1,0 +1,30 @@
+name: macOS public media observation
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["platform-build/**"]
+  pull_request:
+    paths:
+      - ".github/workflows/macos-media-observation.yml"
+      - "scripts/qa-macos-now-playing.sh"
+      - "scripts/fixtures/MacNowPlayingPublisher.swift"
+      - "src-tauri/src/media/macos*.rs"
+      - "src-tauri/Cargo.lock"
+      - "src-tauri/Cargo.toml"
+
+permissions:
+  contents: read
+
+jobs:
+  observe:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Observe two independent publisher processes
+        run: bash scripts/qa-macos-now-playing.sh
