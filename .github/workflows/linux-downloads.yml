@@ -1,4 +1,4 @@
-name: Linux Chromium download observation
+name: Linux browser download observation
 
 on:
   workflow_dispatch:
@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/linux-downloads.yml"
       - "scripts/test-linux-downloads.mjs"
+      - "scripts/fixtures/firefox-downloads.mjs"
       - "src-tauri/Cargo.*"
       - "src-tauri/src/monitoring/downloads.rs"
       - "src-tauri/src/commands/system.rs"
@@ -16,7 +17,7 @@ permissions:
   contents: read
 
 jobs:
-  chromium-downloads:
+  browser-downloads:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -39,3 +40,4 @@ jobs:
         run: |
           cargo test --locked --manifest-path src-tauri/Cargo.toml --lib monitoring::downloads::tests::standard_linux_build_returns_unsupported -- --exact
           node scripts/test-linux-downloads.mjs
+          dbus-run-session -- node scripts/test-linux-downloads.mjs --firefox

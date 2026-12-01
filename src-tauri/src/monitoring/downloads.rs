@@ -17,7 +17,7 @@ mod folder {
     #[cfg(any(windows, test))]
     const WINDOWS_EXTENSIONS: &[&str] = &["part", "crdownload", "tmp", "download", "opdownload"];
     #[cfg(any(all(target_os = "linux", feature = "linux-downloads-validation"), test))]
-    const CHROMIUM_EXTENSION: &[&str] = &["crdownload"];
+    const LINUX_EXTENSIONS: &[&str] = &["crdownload", "part"];
 
     fn error_code(error: io::Error) -> &'static str {
         match error.kind() {
@@ -87,7 +87,7 @@ mod folder {
         {
             return Err("unsupported");
         }
-        count(&actual, CHROMIUM_EXTENSION, 10_000)
+        count(&actual, LINUX_EXTENSIONS, 10_000)
     }
 
     #[cfg(test)]
@@ -101,19 +101,20 @@ mod folder {
             std::fs::write(dir.join("active.CRDOWNLOAD"), []).unwrap();
             std::fs::write(dir.join("browser.part"), []).unwrap();
             std::fs::write(dir.join("finished.bin"), []).unwrap();
+            std::fs::write(dir.join("unrelated.tmp"), []).unwrap();
             std::fs::create_dir(dir.join("directory.crdownload")).unwrap();
             #[cfg(unix)]
             std::os::unix::fs::symlink(dir.join("finished.bin"), dir.join("link.crdownload"))
                 .unwrap();
-            assert_eq!(count(&dir, CHROMIUM_EXTENSION, 10_000), Ok(1));
-            assert_eq!(count(&dir, CHROMIUM_EXTENSION, 1), Err("error"));
-            assert_eq!(count(&dir, WINDOWS_EXTENSIONS, usize::MAX), Ok(2));
+            assert_eq!(count(&dir, LINUX_EXTENSIONS, 10_000), Ok(2));
+            assert_eq!(count(&dir, LINUX_EXTENSIONS, 1), Err("error"));
+            assert_eq!(count(&dir, WINDOWS_EXTENSIONS, usize::MAX), Ok(3));
             for i in 0..1001 {
                 std::fs::write(dir.join(format!("{i}.crdownload")), []).unwrap();
             }
-            assert_eq!(count(&dir, CHROMIUM_EXTENSION, 10_000), Ok(1_000));
+            assert_eq!(count(&dir, LINUX_EXTENSIONS, 10_000), Ok(1_000));
             std::fs::remove_dir_all(&dir).unwrap();
-            assert_eq!(count(&dir, CHROMIUM_EXTENSION, 10_000), Err("error"));
+            assert_eq!(count(&dir, LINUX_EXTENSIONS, 10_000), Err("error"));
             assert_eq!(
                 error_code(io::ErrorKind::PermissionDenied.into()),
                 "permission-denied"
@@ -223,7 +224,7 @@ mod tests {
     // XDG_CONFIG_HOME. Only the public observation is sent back to the harness.
     #[cfg(all(target_os = "linux", feature = "linux-downloads-validation"))]
     #[test]
-    #[ignore = "run node scripts/test-linux-downloads.mjs with Chromium"]
+    #[ignore = "run node scripts/test-linux-downloads.mjs with Chromium or Firefox"]
     fn browser_observations() {
         use std::io::BufRead;
         let config =

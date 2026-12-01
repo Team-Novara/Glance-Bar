@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
-import { chmod, mkdtemp, mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, mkdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,16 +8,27 @@ import { createInterface } from "node:readline";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { chromium } from "playwright";
+import { createFirefoxFixture } from "./fixtures/firefox-downloads.mjs";
+
+const firefox = process.argv[2] === "--firefox";
 
 // The browser and native reader share only a test-owned download directory.
 // Browser filenames, URLs, GUIDs and paths can never appear in native output.
-const root = await mkdtemp(join(tmpdir(), "glance-chromium-downloads-"));
+const root = await mkdtemp(join(tmpdir(), "glance-browser-downloads-"));
 const config = join(root, "config");
 const target = join(root, "Custom downloads");
 const streams = new Map();
-const block = Buffer.alloc(4096);
+const block = Buffer.alloc(256 * 1024);
 const server = createServer((request, response) => {
   const id = request.url.slice(1);
+  const start = /^start-(first|second|recovery)$/.exec(id);
+  if (start) {
+    response.writeHead(200, { "Content-Type": "text/html" });
+    response.end(
+      `<a href="/${start[1]}" download>Save</a><script>setTimeout(() => document.querySelector("a").click(), 400)</script>`,
+    );
+    return;
+  }
   if (!["first", "second", "recovery"].includes(id)) {
     response.writeHead(200, { "Content-Type": "text/html" });
     response.end(
@@ -71,8 +82,12 @@ try {
     ...process.env,
     HOME: home,
     XDG_CONFIG_HOME: config,
+    XDG_CACHE_HOME: join(root, "cache"),
+    XDG_DATA_HOME: join(root, "data"),
+    XDG_RUNTIME_DIR: join(root, "runtime"),
     GLANCE_DOWNLOAD_TEST_CONFIG: config,
   };
+  await mkdir(environment.XDG_RUNTIME_DIR, { mode: 0o700 });
   native = spawn(
     test.executable,
     ["monitoring::downloads::tests::browser_observations", "--exact", "--ignored", "--nocapture"],
@@ -101,7 +116,7 @@ try {
   await read("DOWNLOAD_TEST_READY", 10_000);
   async function expect(status, active, code = "available", command = "next") {
     let observation;
-    const deadline = Date.now() + 12_000;
+    const deadline = Date.now() + (firefox ? 60_000 : 12_000);
     do {
       native.stdin.write(`${command}\n`);
       observation = JSON.parse(await read("DOWNLOAD_OBSERVATION ", 3_000));
@@ -135,29 +150,35 @@ try {
   await new Promise((resolve, reject) =>
     server.once("error", reject).listen(0, "127.0.0.1", resolve),
   );
-  browser = await chromium.launch({
-    env: environment,
-    executablePath: process.env.GLANCE_CHROMIUM || undefined,
-  });
-  const context = await browser.newContext();
-  const page = await context.newPage();
   const origin = `http://127.0.0.1:${server.address().port}`;
-  await page.goto(origin);
-  const session = await browser.newBrowserCDPSession();
-  const { browserContextId } = (
-    await (await context.newCDPSession(page)).send("Target.getTargetInfo")
-  ).targetInfo;
-  await session.send("Browser.setDownloadBehavior", {
-    behavior: "allow",
-    browserContextId,
-    downloadPath: target,
-    eventsEnabled: true,
-  });
-  console.log(`Testing Chromium ${browser.version()} on a loopback server`);
-  async function start(id) {
-    const started = page.waitForEvent("download", { timeout: 8_000 });
-    await page.getByRole("link", { name: id }).click();
-    return started;
+  let start;
+  if (firefox) {
+    browser = await createFirefoxFixture({ root, target, origin, environment });
+    start = browser.start;
+  } else {
+    browser = await chromium.launch({
+      env: environment,
+      executablePath: process.env.GLANCE_CHROMIUM || undefined,
+    });
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto(origin);
+    const session = await browser.newBrowserCDPSession();
+    const { browserContextId } = (
+      await (await context.newCDPSession(page)).send("Target.getTargetInfo")
+    ).targetInfo;
+    await session.send("Browser.setDownloadBehavior", {
+      behavior: "allow",
+      browserContextId,
+      downloadPath: target,
+      eventsEnabled: true,
+    });
+    console.log(`Testing Chromium ${browser.version()} on a loopback server`);
+    start = async (id) => {
+      const started = page.waitForEvent("download", { timeout: 8_000 });
+      await page.getByRole("link", { name: id }).click();
+      return started;
+    };
   }
   await expect("idle", 0);
   await start("first");
@@ -167,7 +188,8 @@ try {
   await expect("active", 2, "available", "snapshot");
   streams.get("first").end(block);
   await expect("active", 1);
-  await second.cancel();
+  if (firefox) streams.get("second").end(block);
+  else await second.cancel();
   await expect("ended_unknown", 0);
   await expect("idle", 0);
   if (process.getuid() !== 0) {
@@ -187,6 +209,9 @@ try {
   await expect("active", 1);
   streams.get("recovery").end(block);
   await expect("ended_unknown", 0);
+  // The fully written file is independent ground truth for successful completion.
+  // Even in this case the directory observer must report an unknown outcome.
+  assert.equal((await stat(join(target, "private-recovery.bin"))).size, block.length * 2);
   await writeFile(settings, 'XDG_DOWNLOAD_DIR="$HOME/"\n');
   await expect("idle", 0, "unsupported");
   native.stdin.end("quit\n");
