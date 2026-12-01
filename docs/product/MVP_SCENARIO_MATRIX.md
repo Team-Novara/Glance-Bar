@@ -31,6 +31,8 @@ The bar shows the observed media session and offers playback controls when the s
 
 > Traceability: aggregation `src/state/desktopStatusAggregation.ts:255-262` (real media takes priority over mock music); template `src/features/desktop/templates/MediaStatusTemplate.tsx:41-119` (unavailable badge + disabled controls); health indicator `GuestSourceHealthIndicator.tsx`.
 
+On Windows Server 2022, the post-RC development installer built from `0876235795bcd9f38a9459be82833b33d100a6c7` had SHA-256 `8128167D1FBA735E5FD715036501F8349451DB8E09506C63AC12E87D8D32BC61`. Its Chrome and Edge media cards omitted both unsupported skip buttons. The installed Pause and Play controls changed Chrome's actual playback, and the Rust command refused both skip operations against that live session. [Native job](https://github.com/Team-Novara/Glance-Bar/actions/runs/46711233562/job/142870961625) · [Session and installer evidence](https://github.com/Team-Novara/Glance-Bar/actions/runs/46711233562/artifacts/15521883318)
+
 ### 1.2 Downloads
 
 The bar shows meaningful transfer progress and the completion/failure outcome.
