@@ -97,3 +97,31 @@ it("hydrates a native settings request made before React registered the listener
   expect(await screen.findByRole("dialog")).toBeInTheDocument();
   page.unmount();
 });
+
+it.each([false, true])(
+  "announces a failed login change and clears it after a retry (initially %s)",
+  async (initiallyEnabled) => {
+    const native = nativeSettings(true);
+    let denyWrite = true;
+    native.invoke.mockImplementation(async (command) => {
+      if (command === "is_status_center_settings_open") return true;
+      if (command === "get_autostart_enabled") return initiallyEnabled;
+      if (command === "set_autostart_enabled" && denyWrite)
+        throw new Error("private registration path");
+      return undefined;
+    });
+    render(<DesktopPage />);
+    const dialog = await screen.findByRole("dialog");
+    const toggle = within(dialog).getByRole("switch", { name: "Start at login" });
+    expect(toggle).toHaveAttribute("aria-checked", String(initiallyEnabled));
+    await act(async () => fireEvent.click(toggle));
+    const feedback = within(dialog).getByText("Couldn’t change Start at login. Try again.");
+    expect(feedback).toHaveAttribute("role", "status");
+    expect(toggle).toHaveAttribute("aria-checked", String(initiallyEnabled));
+    expect(dialog).not.toHaveTextContent("private registration path");
+    denyWrite = false;
+    await act(async () => fireEvent.click(toggle));
+    expect(toggle).toHaveAttribute("aria-checked", String(!initiallyEnabled));
+    expect(feedback).toBeEmptyDOMElement();
+  },
+);

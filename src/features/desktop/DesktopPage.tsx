@@ -69,7 +69,7 @@ export function DesktopPage() {
 
   // Launch-at-login toggle — the native autostart IPC stays inside the
   // hook; the page must not import runtime modules directly.
-  const { autostartEnabled, toggleAutostart } = useAutostart();
+  const { autostartEnabled, autostartWriteFailed, toggleAutostart } = useAutostart();
 
   // Preferences
   const { preferences, updatePreferences, windowPolicy } = usePreferences();
@@ -161,6 +161,7 @@ export function DesktopPage() {
           preferences={preferences}
           activeStatusKind={activeStatusKind}
           autostartEnabled={autostartEnabled}
+          autostartWriteFailed={autostartWriteFailed}
           providerRecords={providerRecords}
           diagnosticEvents={diagnosticEvents}
           onToggleAlwaysFloat={toggleAlwaysFloat}

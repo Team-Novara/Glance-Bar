@@ -1109,6 +1109,12 @@ button {
     white-space: nowrap;
   }
 
+  .win11-setting-feedback {
+    color: var(--win11-text);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
   .win11-setting-action {
     flex-shrink: 0;
     display: flex;
