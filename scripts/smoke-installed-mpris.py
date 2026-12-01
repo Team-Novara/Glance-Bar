@@ -26,6 +26,12 @@ def read_view(pid, diagnostic=False):
     """Restrict the accessibility walk to the installed application's subtree."""
     if os.readlink(f"/proc/{pid}/exe") != EXE:
         raise RuntimeError("The installed product process changed")
+    # AT-SPI caches WebKit children. Dispatch its pending events before each
+    # walk so a live card replacement cannot leave us reading the old subtree.
+    context = GLib.MainContext.default()
+    dispatch_until = time.monotonic() + 0.1
+    while context.pending() and time.monotonic() < dispatch_until:
+        context.iteration(False)
     desktop = Atspi.get_desktop(0)
     labels, buttons = set(), set()
     roots = [desktop.get_child_at_index(i) for i in range(desktop.get_child_count())]
@@ -73,9 +79,13 @@ def wait_for_view(pid, description, predicate, stable_seconds=0):
     deadline = time.monotonic() + 40
     matched_since = None
     last = "waiting for the accessibility tree"
+    previous = None
     while time.monotonic() < deadline:
         try:
             last = read_view(pid)
+            if last != previous:
+                print(f"{description} observation", last, flush=True)
+                previous = last
             if last["not_found"]:
                 raise RuntimeError(f"Installed app displayed its page-not-found screen: {read_view(pid, diagnostic=True)}")
             if predicate(last):
@@ -103,8 +113,13 @@ def expect_player_title(player):
             capture_output=True, text=True, timeout=3, check=False,
         )
         if result.returncode == 0 and result.stdout.strip() == TITLE:
-            print("VLC published the fixture title on the private MPRIS bus.", flush=True)
-            return
+            state = subprocess.run(
+                ["playerctl", "--player=vlc", "status"], capture_output=True,
+                text=True, timeout=3, check=False,
+            )
+            if state.returncode == 0 and state.stdout.strip() == "Playing":
+                print("VLC is playing the fixture title on the private MPRIS bus.", flush=True)
+                return
         time.sleep(0.2)
     raise RuntimeError("VLC did not publish the known fixture title")
 
