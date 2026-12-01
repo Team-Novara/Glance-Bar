@@ -25,9 +25,9 @@ Hosted builds run the twelve release checks before building the Windows x64 NSIS
 3. **Use it for a workday.** Check tray recall after closing the window and restarting Explorer, autostart after reboot, fullscreen avoidance, position after restart, DPI and monitor changes, and uninstall. Record unavailable configurations. Run the installed candidate for six hours, recording CPU and memory at the start, midpoint and end, plus unexpected card transitions or recovery failures. [Windows shell checklist](../qa/WINDOWS_SHELL_VERIFICATION.md)
 4. **Decide on limited release.** Collect one guided and one normal-work session from each of at least three testers. Record `EXTEND` for missing evidence and `NO-GO` for blockers such as an open P0. Each P0/P1 fix gets a regression test, a repeat of the affected scenario and a two-hour soak. Record `GO` only when all release criteria are met for the same candidate. [Tester checklist](../release/TESTER_CHECKLIST.md) · [Release decision](../release/RELEASE_DECISION_TEMPLATE.md)
 
-### After Windows self-testing · Linux, then macOS
+### Linux and macOS · in parallel with Windows self-testing
 
-Linux preparation can start while Windows tester recruitment continues. The estimates below start when a target machine is available. Record the environment, observed behavior and fallback for each capability before enabling it. [Platform capability matrix](PLATFORM_CAPABILITY_MATRIX.md) · [Platform verification checklists](STAGE6_CROSS_PLATFORM_DESIGN.md)
+Development and hosted validation on Linux and macOS can proceed while Windows RC1 is in field testing. Each package is tied to a commit. Record the OS, architecture, window system, observed behavior and remaining physical checks for that package. [Native package checks](../qa/UNIX_PACKAGE_VALIDATION.md) · [Platform capability matrix](PLATFORM_CAPABILITY_MATRIX.md)
 
 | Milestone | Deliverable | Hardware acceptance |
 | --- | --- | --- |
