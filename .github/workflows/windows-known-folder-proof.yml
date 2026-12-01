@@ -1,0 +1,21 @@
+name: Verify Windows Downloads folder relocation
+on:
+  push:
+    branches: ["validation/windows-known-folder/**"]
+permissions:
+  contents: read
+jobs:
+  redirected-downloads:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f3d27543217aada109831134c50dc4f4deaee610
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Verify snapshot, polling and restoration after a Shell folder move
+        shell: pwsh
+        run: ./scripts/test-windows-redirected-downloads.ps1
