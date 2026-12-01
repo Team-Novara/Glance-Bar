@@ -1,0 +1,105 @@
+name: Linux and macOS validation packages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["platform-build/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package and launch ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            bundle: deb
+          - runner: macos-15
+            target: aarch64-apple-darwin
+            bundle: app
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Install Linux build and X11 desktop dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev bubblewrap dbus-x11 openbox xdotool xvfb xauth
+      - run: npm ci
+      - name: Build the native validation bundle
+        run: npm run tauri -- build --target "$TARGET" --bundles "${{ matrix.bundle }}" -- --locked
+      - name: Prepare the distribution archive and record its identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p output/package
+          bundle="src-tauri/target/$TARGET/release/bundle"
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            shopt -s nullglob
+            packages=("$bundle"/deb/*.deb)
+            [[ ${#packages[@]} == 1 ]]
+            filename=$(basename "${packages[0]}")
+            cp "${packages[0]}" "output/package/$filename"
+          else
+            [[ $(uname -m) == arm64 ]]
+            app="$bundle/macos/Glance Bar.app"
+            codesign --force --sign - "$app"
+            codesign --verify --strict "$app"
+            filename="Glance-Bar-arm64.app.zip"
+            ditto -c -k --keepParent "$app" "output/package/$filename"
+          fi
+          cd output/package
+          shasum -a 256 "$filename" > SHA256SUMS
+          echo "$filename" > filename.txt
+          echo "$GITHUB_SHA" > commit.txt
+          { echo "Commit: $GITHUB_SHA"; echo "Target: $TARGET"; cat SHA256SUMS; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        id: distribution
+        with:
+          name: package-${{ matrix.target }}-${{ github.sha }}-attempt${{ github.run_attempt }}
+          path: output/package/
+          if-no-files-found: error
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ steps.distribution.outputs.artifact-id }}
+          merge-multiple: true
+          path: output/downloaded
+      - name: Check the downloaded package against the build
+        shell: bash
+        working-directory: output/downloaded
+        run: |
+          set -euo pipefail
+          [[ $(cat commit.txt) == "$GITHUB_SHA" ]]
+          cmp SHA256SUMS ../package/SHA256SUMS
+          cmp filename.txt ../package/filename.txt
+          shasum -a 256 --check SHA256SUMS
+      - name: Install, launch and remove the downloaded package
+        shell: bash
+        run: |
+          set -eo pipefail
+          bash "scripts/smoke-package-$RUNNER_OS.sh" "output/downloaded/$(cat output/downloaded/filename.txt)" 2>&1 | tee output/package-smoke.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-${{ matrix.target }}-${{ github.sha }}-attempt${{ github.run_attempt }}
+          path: output/package-smoke.log
+          if-no-files-found: ignore
