@@ -334,7 +334,8 @@ export function parseDownloadChangedPayload(value: unknown): DownloadChangedPayl
     return undefined;
   }
 
-  const rawProgress = record.progress;
+  // Rust Option::None arrives as JSON null. Older fixtures omit the field.
+  const rawProgress = record.progress ?? undefined;
   if (
     rawProgress !== undefined &&
     (typeof rawProgress !== "number" || !Number.isFinite(rawProgress))
