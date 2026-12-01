@@ -1,0 +1,62 @@
+name: Validate the macOS PR retry image
+on:
+  push:
+    branches: [validation/macos-pr-retry]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: >-
+      ${{ matrix.os != 'macos-latest' && matrix.os
+          || matrix.event == 'pull_request' && (matrix.attempt == '1' && 'macos-15' || 'macos-26')
+          || (matrix.attempt == '1' && matrix.os || 'macos-15') }}
+    strategy:
+      matrix:
+        include:
+          - os: macos-latest
+            event: pull_request
+            attempt: "2"
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify the chosen retry image
+        run: |
+          set -eu
+          sw_vers
+          uname -m
+          test "$(uname -m)" = arm64
+          test "$(sw_vers -productVersion | cut -d. -f1)" = 26
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Run each pinned PR's macOS Rust gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          for revision in \
+            d41cc90cec920bab0492676d88b8664021403361 \
+            0302bdb656418bffa69d6dea2cbbfb30a67c9238 \
+            7ef008bde604586260314bab02d63d6a5e9ebe8e \
+            5465a44663bedc22a3f7151c887cb76c6289eb5b \
+            305dc4a311c8017c5174c5b3627eb848a3c31a1c
+          do
+            git checkout --detach "$revision"
+            test "$(git rev-parse HEAD)" = "$revision"
+            echo "::group::Native tests at $revision"
+            cargo check --locked --manifest-path src-tauri/Cargo.toml
+            cargo clippy --locked --manifest-path src-tauri/Cargo.toml -- -W clippy::all -W clippy::pedantic --allow clippy::module_name_repetitions
+            cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+            cargo test --locked --manifest-path src-tauri/Cargo.toml
+            if git grep -q 'Verify macOS native window levels' HEAD -- .github/workflows/ci.yml; then
+              cargo run --locked --manifest-path src-tauri/Cargo.toml --features macos-window-check --example macos_window_level
+            fi
+            echo "Verified macOS Rust gate at $revision"
+            echo "::endgroup::"
+          done
+      - name: Exercise both native media publishers on the retry image
+        run: bash scripts/qa-macos-now-playing.sh
