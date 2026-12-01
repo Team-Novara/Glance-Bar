@@ -20,29 +20,15 @@
 //   timeout (media/linux.rs pattern).
 // - Unknown desktops: no mechanism is probed at all — bounded `unsupported`.
 //
-// Capability gate (STAGE6_CROSS_PLATFORM_DESIGN.md: a capability must keep
-// reporting unsupported until it has been validated on real target
-// hardware): the implementation below is complete, but
-// `LINUX_FOCUS_VALIDATED` is `false`, so the read returns exactly the
-// bounded `unsupported` payload of the pre-implementation stub — no
-// environment probing, no gio access, no bus connection. Flip the const to
-// `true` only after recording validation evidence on a real Linux desktop;
-// that flip is the single switch that enables the capability end to end
-// (the command layer and the focus monitor thread both route through
-// `commands::focus::read_focus_assist_state`).
+// Ordinary builds report unsupported without probing the session. The
+// linux-focus-validation Cargo feature enables these read-only backends
+// for desktop validation without enabling them in release builds.
 //
 // Privacy: a single quiet-mode boolean plus bounded enums cross the Tauri
 // boundary — no D-Bus error strings, schema names, environment values, or
 // file contents ever leave this module.
 
 use crate::types::FocusAssistStatePayload;
-
-/// STAGE6 validation gate for the Linux focus capability. `false` = report
-/// the bounded `unsupported` payload (default until real-desktop
-/// validation); `true` = run the GNOME / KDE observation paths implemented
-/// below. Flip only together with recorded real-desktop validation evidence
-/// (and the gate test at the bottom of this file).
-const LINUX_FOCUS_VALIDATED: bool = false;
 
 /// The bounded `unsupported` payload — field-for-field identical to the
 /// pre-implementation stub (the old `#[cfg(not(windows))]` branch of
@@ -201,13 +187,16 @@ fn entry_plan(entry: &str) -> Option<&'static [FocusMechanism]> {
 /// `XDG_CURRENT_DESKTOP` is absent): recognize the standard session names,
 /// nothing else.
 fn session_plan(session: &str) -> &'static [FocusMechanism] {
-    let lowered = session.to_lowercase();
-    if lowered.contains("gnome") {
-        &GNOME_THEN_KDE
-    } else if lowered.contains("plasma") || lowered.contains("kde") {
-        &KDE_ONLY
-    } else {
-        &NO_MECHANISM
+    let name = session
+        .rsplit('/')
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let stem = name.strip_suffix(".desktop").unwrap_or(&name);
+    match stem.split('-').next() {
+        Some("gnome") => &GNOME_THEN_KDE,
+        Some("kde" | "plasma" | "plasmax11" | "plasmawayland") => &KDE_ONLY,
+        _ => &NO_MECHANISM,
     }
 }
 
@@ -260,7 +249,7 @@ pub(crate) fn read_focus_assist_state() -> FocusAssistStatePayload {
 /// [`read_focus_assist_state`] with the timestamp injected, so the gate-off
 /// contract test can pin the payload field for field.
 fn read_state_at(checked_at: u64) -> FocusAssistStatePayload {
-    if !LINUX_FOCUS_VALIDATED {
+    if !cfg!(feature = "linux-focus-validation") {
         return unsupported_state(checked_at);
     }
     let xdg_current_desktop = std::env::var("XDG_CURRENT_DESKTOP").ok();
@@ -458,21 +447,34 @@ mod backend {
 mod tests {
     use super::{
         error_state, map_gnome, map_kde, mechanism_plan, read_state_at, resolve_plan,
-        unsupported_state, FocusMechanism, GnomeObservation, KdeObservation, LINUX_FOCUS_VALIDATED,
+        unsupported_state, FocusMechanism, GnomeObservation, KdeObservation,
     };
 
     // FocusAssistStatePayload carries no PartialEq, so payload contracts
     // assert field by field (media/linux.rs precedent).
 
+    #[cfg(feature = "linux-focus-validation")]
+    #[test]
+    #[ignore = "run scripts/test-linux-focus.sh on its private desktop session"]
+    fn reads_the_isolated_session() {
+        let expected = std::env::var("GLANCE_EXPECT_FOCUS").expect("expected session state");
+        let state = read_state_at(1_234);
+        let (code, active) = match expected.as_str() {
+            "active" => ("available", true),
+            "inactive" => ("available", false),
+            "unsupported" => ("unsupported", false),
+            _ => panic!("unexpected test scenario"),
+        };
+        assert_eq!(state.code, code);
+        assert_eq!(state.active, active);
+        assert!(!state.controllable);
+        assert!(state.profile.is_empty());
+        assert_eq!(state.checked_at, 1_234);
+    }
+
+    #[cfg(not(feature = "linux-focus-validation"))]
     #[test]
     fn gate_keeps_the_capability_unsupported_by_default() {
-        // STAGE6 contract: until real-desktop validation is recorded, the
-        // focus read must return the bounded unsupported payload — the old
-        // stub, field for field — and must do so without probing the
-        // environment, gio, or the session bus (the gate check precedes all
-        // of that). Flipping LINUX_FOCUS_VALIDATED requires updating this
-        // test together with the validation evidence.
-        assert!(!LINUX_FOCUS_VALIDATED);
         let state = read_state_at(1_234);
         assert!(!state.active);
         assert_eq!(state.profile, "");
@@ -556,6 +558,11 @@ mod tests {
     #[test]
     fn unknown_desktops_plan_no_mechanism() {
         assert_eq!(mechanism_plan(Some("XFCE"), None), []);
+        assert_eq!(
+            mechanism_plan(None, Some("/opt/gnome/sessions/xfce.desktop")),
+            []
+        );
+        assert_eq!(mechanism_plan(None, Some("notgnome")), []);
         // A set-but-unrecognized XDG value must NOT fall through to
         // DESKTOP_SESSION (an XFCE session that ships a GNOME schema would
         // otherwise report that meaningless key).

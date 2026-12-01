@@ -13,6 +13,7 @@ default-run = "app"
 
 [features]
 linux-mpris-validation = []
+linux-focus-validation = []
 linux-downloads-validation = ["dep:dirs"]
 
 [lib]
