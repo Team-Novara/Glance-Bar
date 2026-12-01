@@ -66,12 +66,27 @@ pub fn correct_status_window_position(
     correct_status_window_position_for_window(&window)
 }
 
+fn status_window_size<R: tauri::Runtime>(
+    window: &WebviewWindow<R>,
+) -> tauri::Result<tauri::PhysicalSize<u32>> {
+    // The status window is borderless. At GTK startup Tao 0.35 initializes
+    // its outer-size cache from the GDK window origin until a configure event.
+    #[cfg(target_os = "linux")]
+    {
+        window.inner_size()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        window.outer_size()
+    }
+}
+
 /// Called from lib.rs (global-shortcut reveal path) and the command above.
 pub(crate) fn correct_status_window_position_for_window<R: tauri::Runtime>(
     window: &WebviewWindow<R>,
 ) -> Result<WindowPositionCorrection, String> {
     let position = window.outer_position().map_err(|error| error.to_string())?;
-    let size = window.outer_size().map_err(|error| error.to_string())?;
+    let size = status_window_size(window).map_err(|error| error.to_string())?;
     let monitors = window
         .available_monitors()
         .map_err(|error| error.to_string())?;
@@ -106,7 +121,7 @@ pub(crate) fn restore_status_window_position_for_window<R: tauri::Runtime>(
     let Some(target) = target else {
         return Ok(None);
     };
-    let size = window.outer_size().map_err(|error| error.to_string())?;
+    let size = status_window_size(window).map_err(|error| error.to_string())?;
     let width = size.width.min(i32::MAX as u32) as i32;
     let height = size.height.min(i32::MAX as u32) as i32;
     let position = restored_position(saved, width, height, target);
