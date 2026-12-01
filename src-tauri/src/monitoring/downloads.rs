@@ -253,3 +253,7 @@ mod tests {
         assert_eq!(download_snapshot().code, "unsupported");
     }
 }
+
+#[cfg(all(test, windows))]
+#[path = "windows_redirected_downloads_test.rs"]
+mod redirected;
