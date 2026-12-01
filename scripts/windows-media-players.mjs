@@ -33,9 +33,10 @@ const server = createServer((req, res) => {
   if (!label) { res.writeHead(404).end(); return; }
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
   res.end(`<!doctype html><title>Media fixture ${label}</title><audio src="/tone.wav" loop></audio>
-<button>Play track</button><script>
+<button id="play">Play track</button><button id="pause">Pause track</button><script>
 const audio = document.querySelector('audio');
-document.querySelector('button').onclick = () => audio.play();
+document.querySelector('#play').onclick = () => audio.play();
+document.querySelector('#pause').onclick = () => audio.pause();
 navigator.mediaSession.metadata = new MediaMetadata({title: "Glance test track ${label}", artist: "Test artist ${label}"});
 navigator.mediaSession.setActionHandler('play', () => audio.play());
 navigator.mediaSession.setActionHandler('pause', () => audio.pause());
@@ -110,6 +111,10 @@ try {
     if (resumed === 0) await verifyPlaying(first);
     else await play(first);
   }
+  // Windows may retain either currently playing session. Make Edge the only playing
+  // browser while Chrome stays registered so the switch has an unambiguous source.
+  await first.getByRole("button", { name: "Pause track" }).click();
+  await first.waitForFunction(() => document.querySelector("audio").paused);
   await startPlayer("msedge");
   if (!selfTest) await observe("second");
   await closePlayer("msedge");
