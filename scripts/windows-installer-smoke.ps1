@@ -5,7 +5,8 @@ param(
     [string]$InstallerName,
     [ValidateSet('chrome', 'msedge', 'firefox')][string]$DownloadBrowser,
     [ValidateSet('after-launch', 'at-launch')][string]$DownloadTiming = 'after-launch',
-    [string]$MediaObserver
+    [string]$MediaObserver,
+    [ValidateRange(0, 360)][int]$SoakMinutes = 0
 )
 $ErrorActionPreference = 'Stop'
 if ($DownloadTiming -eq 'at-launch' -and !$DownloadBrowser) { throw 'Startup validation requires a browser.' }
@@ -102,6 +103,10 @@ try {
             }
         }
         Record "Installed app.exe (PID $($app.Id)) stayed running for ten seconds. Observed a Glance Bar main window: $sawWindow."
+        if ($SoakMinutes -gt 0) {
+            & "$PSScriptRoot/observe-windows-soak.ps1" -Product $app -Minutes $SoakMinutes -CandidateCommit $CandidateCommit -InstallerSha256 $digest
+            Record "Completed the $SoakMinutes-minute installed desktop soak with initial and midpoint download recovery."
+        }
         if ($MediaObserver) {
             if (!$sawWindow) { throw 'An installed product window is required to observe media.' }
             node scripts/windows-media-players.mjs $app.Id $MediaObserver $CandidateCommit $digest | Tee-Object -FilePath output/windows-media-transcript.txt
