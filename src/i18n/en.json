@@ -211,6 +211,8 @@
     "mock": "Mock"
   },
   "media": {
+    "playing": "Playing",
+    "paused": "Paused",
     "progressUnknown": "Media timeline unavailable",
     "previous": "Previous",
     "play": "Play",
