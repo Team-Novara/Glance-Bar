@@ -330,8 +330,9 @@ mod backend {
     /// daemon), or the object/interface/property is missing (dunst, mako,
     /// xfce4-notifyd and friends do not export `Inhibited`). These are the
     /// published `org.freedesktop.DBus.Error.*` names.
-    const ABSENT_SURFACE_ERRORS: [&str; 5] = [
+    const ABSENT_SURFACE_ERRORS: [&str; 6] = [
         "org.freedesktop.DBus.Error.ServiceUnknown",
+        "org.freedesktop.DBus.Error.NameHasNoOwner",
         "org.freedesktop.DBus.Error.UnknownObject",
         "org.freedesktop.DBus.Error.UnknownInterface",
         "org.freedesktop.DBus.Error.UnknownProperty",
@@ -359,6 +360,7 @@ mod backend {
             // layer convert before we see the raw reply.
             zbus::Error::FDO(boxed) => match boxed.as_ref() {
                 zbus::fdo::Error::ServiceUnknown(_)
+                | zbus::fdo::Error::NameHasNoOwner(_)
                 | zbus::fdo::Error::UnknownObject(_)
                 | zbus::fdo::Error::UnknownInterface(_)
                 | zbus::fdo::Error::UnknownProperty(_)
@@ -410,7 +412,7 @@ mod backend {
         let proxy = zbus::blocking::proxy::Builder::<zbus::blocking::Proxy>::new(&conn)
             .destination(KDE_NOTIFICATIONS_NAME)
             .and_then(|builder| builder.path(KDE_NOTIFICATIONS_PATH))
-            .and_then(|builder| builder.interface(KDE_NOTIFICATIONS_INTERFACE))
+            .and_then(|builder| builder.interface("org.freedesktop.DBus.Properties"))
             .map(|builder| builder.cache_properties(zbus::proxy::CacheProperties::No))
             .and_then(zbus::blocking::proxy::Builder::build);
         let Ok(proxy) = proxy else {
@@ -419,8 +421,18 @@ mod backend {
             return KdeObservation::ReadFailed;
         };
 
-        match proxy.get_property::<bool>(KDE_INHIBITED_PROPERTY) {
-            Ok(inhibited) => KdeObservation::Inhibited(inhibited),
+        // Plasma registers an activatable name even before its shell is running.
+        // Asking for the property must never start the notification service.
+        let result: zbus::Result<Option<zbus::zvariant::OwnedValue>> = proxy.call_with_flags(
+            "Get",
+            zbus::proxy::MethodFlags::NoAutoStart.into(),
+            &(KDE_NOTIFICATIONS_INTERFACE, KDE_INHIBITED_PROPERTY),
+        );
+        match result {
+            Ok(value) => match value.and_then(|value| bool::try_from(value).ok()) {
+                Some(inhibited) => KdeObservation::Inhibited(inhibited),
+                None => KdeObservation::ReadFailed,
+            },
             Err(error) => {
                 let observation = classify_kde_error(&error);
                 if observation == KdeObservation::ReadFailed {
@@ -715,6 +727,7 @@ mod tests {
         use super::backend::classify_kde_failure_name;
         for name in [
             "org.freedesktop.DBus.Error.ServiceUnknown",
+            "org.freedesktop.DBus.Error.NameHasNoOwner",
             "org.freedesktop.DBus.Error.UnknownObject",
             "org.freedesktop.DBus.Error.UnknownInterface",
             "org.freedesktop.DBus.Error.UnknownProperty",
