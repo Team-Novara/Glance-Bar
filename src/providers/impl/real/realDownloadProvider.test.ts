@@ -103,7 +103,7 @@ function makeDownloadingState(
 }
 
 /** The provider registers listeners/fetches asynchronously inside start(). */
-async function flushMicrotasks(times = 3): Promise<void> {
+async function flushMicrotasks(times = 8): Promise<void> {
   for (let i = 0; i < times; i += 1) {
     await Promise.resolve();
   }
@@ -159,6 +159,50 @@ describe("createRealDownloadProvider", () => {
       const provider = createRealDownloadProvider();
       expect(provider.capabilities[0]?.support).toBe("available");
     });
+  });
+
+  it("derives Linux support from current native observations and recovers after an XDG change", async () => {
+    const listener = captureListen();
+    stubTauriDownloadState(
+      makeDownloadInvoke(
+        makeDownloadingState({
+          status: "idle",
+          activeDownloads: 0,
+          code: "unsupported",
+          checkedAt: 1,
+        }),
+      ),
+    );
+    const provider = createRealDownloadProvider();
+    const events = collectEvents(provider);
+    expect(provider.capabilities[0]?.support).toBe("preflight");
+    provider.start();
+    await flushMicrotasks();
+    expect(provider.capabilities[0]?.support).toBe("unsupported");
+    expect(events).toHaveLength(0);
+    listener.fire(
+      makeDownloadingState({
+        checkedAt: 2,
+        activeDownloads: 2,
+        fileName: "private",
+        path: "/private",
+      }),
+    );
+    expect(provider.capabilities[0]?.support).toBe("available");
+    expect(events[0]?.metadata?.activeDownloads).toBe(2);
+    expect(JSON.stringify(events)).not.toContain("private");
+    listener.fire(
+      makeDownloadingState({
+        status: "error",
+        activeDownloads: 0,
+        code: "permission-denied",
+        checkedAt: 3,
+      }),
+    );
+    expect(provider.capabilities[0]?.support).toBe("preflight");
+    listener.fire(makeDownloadingState({ status: "idle", activeDownloads: 0, checkedAt: 4 }));
+    expect(provider.capabilities[0]?.support).toBe("available");
+    provider.stop();
   });
 
   describe("lifecycle (supported platform)", () => {

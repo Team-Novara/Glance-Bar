@@ -12,6 +12,7 @@ default-run = "app"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [features]
+linux-downloads-validation = ["dep:dirs"]
 linux-mpris-validation = []
 linux-focus-validation = []
 linux-x11-window-validation = []
@@ -39,6 +40,8 @@ sysinfo = "0.30"
 arboard = "3"
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-global-shortcut = "2.3.2"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios", target_os = "linux")))'.dependencies]
 tauri-plugin-autostart = "2"
 
 [target.'cfg(windows)'.dependencies]
@@ -62,6 +65,7 @@ objc2-media-player = { version = "0.3", features = ["MPNowPlayingInfoCenter", "M
 # tauri-plugin-opener already pulls zbus 5.x on Linux — pinning the doc's
 # zbus "4" would compile a second full D-Bus stack into every Linux build.
 [target.'cfg(target_os = "linux")'.dependencies]
+dirs = { version = "6", optional = true }
 x11rb = { version = "0.13", features = ["allow-unsafe-code"] }
 zbus = "5"
 tokio = { version = "1", features = ["sync", "time"] }

@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex};
 use tauri::menu::{CheckMenuItemBuilder, MenuBuilder};
 use tauri::{Emitter, Manager, WindowEvent};
 
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[cfg(not(any(target_os = "android", target_os = "ios", target_os = "linux")))]
 use tauri_plugin_autostart::MacosLauncher;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 use tauri_plugin_global_shortcut::ShortcutState;
@@ -330,11 +330,11 @@ fn app_context() -> tauri::Context<tauri::Wry> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let context = app_context();
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     let context = {
         let mut context = context;
-        // The macOS login item passes this argument. Set visibility before the
-        // native window is created so login never flashes an empty WebView.
+        // Login registrations pass this flag. Set visibility before creating
+        // the native window so login never flashes an empty WebView.
         if std::env::args_os().skip(1).any(|arg| arg == "--minimized") {
             if let Some(window) = context
                 .config_mut()
@@ -384,7 +384,7 @@ pub fn run() {
                     .build(),
             )?;
 
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "linux")))]
             app.handle().plugin(tauri_plugin_autostart::init(
                 MacosLauncher::LaunchAgent,
                 Some(vec!["--minimized"]),
@@ -466,8 +466,8 @@ pub fn run() {
             commands::system::install_update,
             commands::system::dismiss_notification,
             commands::system::get_download_state,
-            commands::system::get_autostart_enabled,
-            commands::system::set_autostart_enabled
+            commands::autostart::get_autostart_enabled,
+            commands::autostart::set_autostart_enabled
         ])
         .build(context)
         .expect("error while building tauri application")
