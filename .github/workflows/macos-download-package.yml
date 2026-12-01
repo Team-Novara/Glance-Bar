@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   installed-card:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 75
     env:
       TARGET: aarch64-apple-darwin
