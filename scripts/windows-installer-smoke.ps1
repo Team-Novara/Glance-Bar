@@ -14,8 +14,7 @@ function Record([string]$message) {
     Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "- $line"
 }
 
-function Run-Nsis([string]$stage, [string]$file, [string]$arguments, [int]$seconds) {
-    $proc = Start-Process -FilePath $file -ArgumentList $arguments -PassThru
+function Wait-Nsis([string]$stage, $proc, [int]$seconds) {
     if (!$proc.WaitForExit($seconds * 1000)) {
         throw "$stage timed out after $seconds seconds."
     }
@@ -51,7 +50,8 @@ try {
     }
     Assert-NoOtherApp 0
     # NSIS consumes the unquoted remainder of its command line as the destination.
-    Run-Nsis 'Silent install' $installer.FullName "/S /D=$installDir" 180
+    $install = Start-Process -FilePath $installer.FullName -ArgumentList "/S /D=$installDir" -PassThru
+    Wait-Nsis 'Silent install' $install 180
     if (!(Test-Path -LiteralPath $product -PathType Leaf)) { throw 'Installed app.exe is missing.' }
     $uninstaller = Join-Path $installDir 'uninstall.exe'
     if (!(Test-Path -LiteralPath $uninstaller -PathType Leaf)) { throw 'Installed uninstaller is missing.' }
@@ -73,16 +73,23 @@ try {
             }
         }
         Record "Installed app.exe (PID $($app.Id)) stayed running for ten seconds. Observed a Glance Bar main window: $sawWindow."
+    } catch {
+        # Keep the launch failure visible if uninstall also fails in the finally block.
+        Record "Launch check failed: $($_.Exception.Message)"
+        throw
     } finally {
         $ownedId = if ($app -and !$app.HasExited) { $app.Id } else { 0 }
         Assert-NoOtherApp $ownedId
-        Record "Invoking the silent uninstaller. Installed process running: $([bool]$ownedId)."
-        Run-Nsis 'Silent uninstall' $uninstallCopy "/S _?=$installDir" 90
+        $runningAtUninstall = $app -and !$app.HasExited
+        $uninstall = Start-Process -FilePath $uninstallCopy -ArgumentList "/S _?=$installDir" -PassThru
+        Record "Invoked the silent uninstaller. Installed process running: $runningAtUninstall."
+        Wait-Nsis 'Silent uninstall' $uninstall 90
         if ($app -and !$app.WaitForExit(10000)) { throw 'Installed product process survived uninstall.' }
         if (Test-Path -LiteralPath $product) { throw 'Installed product executable survived uninstall.' }
         Assert-NoOtherApp 0
         Record 'Verified removal of the installed executable and absence of the product process.'
     }
+    if (!$runningAtUninstall) { throw 'Product exited before silent uninstall began.' }
 } catch {
     Record "FAIL: $($_.Exception.Message)"
     throw
