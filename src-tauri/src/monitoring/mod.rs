@@ -79,8 +79,17 @@ pub fn start_media_monitor(app_handle: &tauri::AppHandle, shutdown: Arc<AtomicBo
     }
 }
 
-/// Non-Windows stub — no media thread available.
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+pub fn start_media_monitor(app_handle: &tauri::AppHandle, shutdown: Arc<AtomicBool>) {
+    use tauri::Manager;
+    let app = app_handle.clone();
+    let (monitor, _worker) = crate::media::linux::MediaMonitor::start(shutdown, move |status| {
+        let _ = app.emit(crate::media::MEDIA_SESSION_EVENT, status);
+    });
+    app_handle.manage(monitor);
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 pub fn start_media_monitor(_app_handle: &tauri::AppHandle, _shutdown: Arc<AtomicBool>) {}
 
 // ---------------------------------------------------------------------------

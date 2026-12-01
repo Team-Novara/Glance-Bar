@@ -30,6 +30,7 @@ export type DownloadObservation = {
 
 export type MediaSessionPayload = {
   available: boolean;
+  controllable?: boolean;
   playbackStatus: "playing" | "paused" | "unavailable" | "unsupported";
   progress: number;
   positionMs?: number;
@@ -48,6 +49,11 @@ export type MediaSessionCode =
   | "no-playback-info"
   | "no-status"
   | "no-timeline";
+
+export type MediaSessionObservation = MediaSessionPayload & {
+  code: MediaSessionCode;
+  checkedAt: number;
+};
 
 export type ClipboardPayload = {
   copiedAt: number;
@@ -126,6 +132,7 @@ export type HubStoreState = {
 };
 
 export type MusicState = {
+  controllable?: boolean;
   title: string;
   subtitle: string;
   time: string;

@@ -87,7 +87,10 @@ jobs:
 
   rust:
     name: rust (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    # Keep the existing required check name. Verify PRs on the arm64 package
+    # image. Main also exercises the latest macOS image, with the package
+    # image available on retry if GitHub cannot allocate a latest runner.
+    runs-on: ${{ matrix.os == 'macos-latest' && (github.event_name == 'pull_request' || github.run_attempt != '1') && 'macos-15' || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
