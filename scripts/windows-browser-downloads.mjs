@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -10,11 +10,14 @@ import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 import { startFirefoxDownloads } from "./fixtures/windows-firefox-downloads.mjs";
 
-const [productId, channel, candidateCommit, installerSha256] = process.argv.slice(2);
-const selfTest = productId === "--self-test";
+const [productOrMode, channel, candidateCommit, installerSha256, runDirectory] = process.argv.slice(2);
+const selfTest = productOrMode === "--self-test";
+const atLaunch = productOrMode === "--await-product";
+let productId = productOrMode;
 if (!selfTest) {
   assert.equal(process.platform, "win32");
-  assert.match(productId, /^\d+$/);
+  if (atLaunch) assert.match(runDirectory, /^glance-smoke-[a-f0-9-]{36}$/i);
+  else assert.match(productId, /^\d+$/);
   assert.ok(["chrome", "msedge", "firefox"].includes(channel));
 }
 
@@ -103,7 +106,7 @@ try {
   assert.ok(!before.some(name => /\.(part|crdownload|tmp|download|opdownload)$/i.test(name)), "Existing active download on runner");
   assert.ok(!filenames.some(name => before.includes(name)), "Fixture name is already in use");
   ownsFixtureNames = true;
-  await observe("resident");
+  if (!atLaunch) await observe("resident");
   await new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", resolve);
@@ -116,7 +119,26 @@ try {
   await waitFor("two open responses and two browser partial files", async () =>
     held.size === 2 && (await readdir(downloads)).filter(name => name.toLowerCase().endsWith(suffix)).length === 2);
   console.log(`Verified two browser-created partial downloads with ${channel ?? "Chromium"} ${version}.`);
-  await observe("active");
+  if (atLaunch) {
+    const dir = path.join(process.env.RUNNER_TEMP, runDirectory);
+    async function partialFileSizes() {
+      const names = (await readdir(downloads)).filter(name => name.toLowerCase().endsWith(suffix)).sort();
+      return Promise.all(names.map(async name => [name, (await stat(path.join(downloads, name))).size]));
+    }
+    const heldFiles = await partialFileSizes();
+    assert.equal(heldFiles.length, 2);
+    await delay(1200);
+    assert.deepEqual(await partialFileSizes(), heldFiles, "Transfers changed before product launch");
+    observations.push({ state: "two-held-before-launch", utc: new Date().toISOString() });
+    await writeFile(path.join(dir, "transfers-ready"), "", { flag: "wx" });
+    await waitFor("the newly launched candidate PID", async () => (await readdir(dir)).includes("product-pid"));
+    productId = (await readFile(path.join(dir, "product-pid"), "utf8")).trim();
+    assert.match(productId, /^\d+$/);
+    await observe("initial-active");
+    assert.deepEqual(await partialFileSizes(), heldFiles, "Transfers changed during product startup");
+  } else {
+    await observe("active");
+  }
   for (const response of held.values()) response.end(content.subarray(content.length / 2));
   await observe("ended");
   await waitFor("both completed browser downloads", async () => {
@@ -128,7 +150,7 @@ try {
   await observe("resident");
   if (!selfTest) {
     await writeFile(`output/windows-browser-${channel}.json`, JSON.stringify({
-      candidateCommit, installerSha256, browser: channel, version, observations,
+      candidateCommit, installerSha256, browser: channel, version, timing: atLaunch ? "at-launch" : "after-launch", observations,
       browserFilesVerified: 2, run: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT,
     }, null, 2) + "\n");
   }
