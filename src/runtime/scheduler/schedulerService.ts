@@ -8,7 +8,7 @@
  * (250ms `setInterval`) that powers the 15s media/resident alternation.
  *
  * It is paired with `src/state/desktopStatusScheduler.ts`, which is the
- * **resolver snapshot path**: a pure function called once per React render
+ * **resolver snapshot path**: a pure function called for standalone snapshots
  * from `src/state/desktopStatusState.ts` (the resolver). The resolver
  * computes a single decision from a snapshot of inputs.
  *
@@ -20,12 +20,13 @@
 
 import type { DesktopStatusKind } from "@/entities";
 import { DESKTOP_STATUS_PRIORITY_ORDER } from "@/entities/status/config";
+import { isPreferenceActive } from "@/state/desktopStatusScheduler";
+export { DESKTOP_STATUS_PREFERRED_WINDOW_MS } from "@/state/desktopStatusScheduler";
 
 import { dedupeKindsOrEmpty } from "../../shared/lib/runtimeGuards";
 
 export const DESKTOP_STATUS_FALLBACK_KIND: DesktopStatusKind = "resident";
 export const DESKTOP_STATUS_STABILITY_WINDOW_MS = 6_000;
-export const DESKTOP_STATUS_PREFERRED_WINDOW_MS = 20_000;
 export const DESKTOP_STATUS_PREEMPTION_WINDOW_MS = 12_000;
 
 export const DESKTOP_STATUS_MEDIA_DURATION_MS = 15_000;
@@ -141,15 +142,10 @@ export function createSchedulerService() {
       ? activeAvailableKinds.filter((k) => k !== "clipboard")
       : activeAvailableKinds;
 
-    const preferredStillPinned =
-      state.preferredKind &&
-      availableKinds.includes(state.preferredKind) &&
-      isWithinWindow(state.preferredUntil, now, DESKTOP_STATUS_PREFERRED_WINDOW_MS * 4);
-
     if (
       state.preferredKind &&
       availableKinds.includes(state.preferredKind) &&
-      preferredStillPinned
+      isPreferenceActive(state.preferredUntil, now)
     ) {
       return {
         kind: state.preferredKind,

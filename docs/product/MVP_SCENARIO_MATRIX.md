@@ -133,8 +133,8 @@ These are the six display-policy rules from the MVP plan ([MVP_LAUNCH_PLAN.md §
 
 - **Rule:** When the user selects a status manually, the bar pins that status for the configured preference window, then returns to automatic selection.
 - **Observable behavior:** After manual selection the chosen card stays on screen and is *not* immediately preempted by a higher-priority state. When the preference window elapses, automatic selection resumes and the bar may change to a higher-priority state if one is active.
-- **Preference window:** currently **80 seconds** (the runtime sets `preferredUntil = now + 20s × 4`; the scheduler treats anything within that window as still pinned).
-- **Traceability:** `src/features/desktop/hooks/useDesktopStatusRuntime.ts:186-190` (`setPreferred` while `preferredUntil > now`), `:206-226` (auto-clear on expiry); `src/runtime/scheduler/schedulerService.ts:144-154` (preferred-wins branch); `src/state/desktopStatusScheduler.ts:70-81`.
+- Each manual selection sets an exclusive deadline 20 seconds from the click. Selecting the same card again starts a fresh 20 seconds.
+- The live deadline is set in `useDesktopStatusRuntime.ts`. Both `schedulerService.ts` and `desktopStatusScheduler.ts` use `isPreferenceActive` to evaluate it.
 
 ### Situation 2 — Download complete/fail: surface promptly, bounded time, return
 
@@ -189,7 +189,7 @@ When more than one state is active at the same time, the bar shows the **highest
 
 ### 4.2 How conflicts resolve
 
-The scheduler applies these rules, in order, every time the bar re-evaluates (on each render and on a 250ms heartbeat):
+The live scheduler reevaluates when observations or selections change and on its 250ms heartbeat.
 
 1. **Manual selection wins while pinned.** If the user manually selected a state and the preference window has not elapsed, that state is shown regardless of priority. (Situation 1.)
 2. **Media/resident alternation is a special case.** When both media and resident are available and at least one is active, and *no* higher-priority state (focus, developer, update, notification, download) is active, the bar alternates **media 15s ↔ resident 8s** instead of locking onto one. (Situation 4.)
@@ -202,7 +202,7 @@ The scheduler applies these rules, in order, every time the bar re-evaluates (on
 ### 4.3 Asymmetry worth calling out
 
 - **Media dwells longer than resident** (15s vs 8s) on purpose: a playing session should get more screen time without making the resident card feel abandoned.
-- **Manual selection overrides priority** but is bounded (currently 80s) so the bar does not get stuck on a hand-picked state forever.
+- **Manual selection overrides priority** for 20 seconds from the latest selection. At the deadline the bar resumes automatic scheduling.
 - **Preemption is one-directional and time-bounded:** a higher-priority state can bump the current one only within 12s of its own activation; after that, the stability window protects the current card from being yanked away mid-view.
 
 ---

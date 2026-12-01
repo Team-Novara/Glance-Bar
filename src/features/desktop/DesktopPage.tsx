@@ -1,7 +1,8 @@
 import { useCallback } from "react";
 
-import type { DesktopStatusKind, DesktopStatusState } from "@/entities";
+import type { DesktopStatusKind } from "@/entities";
 import { getDesktopStatusShellCopy } from "@/entities/status/config";
+import i18n from "@/i18n";
 
 import { SettingsPanel } from "./components/SettingsPanel";
 import {
@@ -19,7 +20,9 @@ import {
   useSystemPerformance,
   useWindowLifecycle,
 } from "./hooks";
+import type { DesktopCard } from "./hooks/useDesktopStatusRuntime";
 import { ClipboardStatusTemplate } from "./templates/ClipboardStatusTemplate";
+import { DesktopStatusTemplateFrame } from "./templates/DesktopStatusTemplateFrame";
 import { DeveloperStatusTemplate } from "./templates/DeveloperStatusTemplate";
 import { DownloadStatusTemplate } from "./templates/DownloadStatusTemplate";
 import { FocusStatusTemplate } from "./templates/FocusStatusTemplate";
@@ -28,7 +31,16 @@ import { NotificationStatusTemplate } from "./templates/NotificationStatusTempla
 import { ResidentStatusTemplate } from "./templates/ResidentStatusTemplate";
 import { UpdateStatusTemplate } from "./templates/UpdateStatusTemplate";
 
-function renderDesktopStatusTemplate(state: DesktopStatusState) {
+function renderDesktopStatusTemplate(state: DesktopCard) {
+  if ("unobserved" in state) {
+    return (
+      <DesktopStatusTemplateFrame
+        eyebrow={i18n.t(`template.${state.kind}.label`)}
+        title={i18n.t("common.noActivity")}
+      />
+    );
+  }
+
   switch (state.kind) {
     case "resident":
       return <ResidentStatusTemplate state={state} />;

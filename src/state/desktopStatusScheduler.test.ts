@@ -55,7 +55,7 @@ describe("desktopStatusScheduler.test", () => {
     const decision = scheduleDesktopStatus({
       now,
       preferredKind: "media",
-      preferredUntil: now,
+      preferredUntil: now + DESKTOP_STATUS_PREFERRED_WINDOW_MS,
       activeKinds: ["focus", "update"],
       availableKinds: [
         "resident",
@@ -140,7 +140,7 @@ describe("desktopStatusScheduler.test", () => {
     const pinnedDecision = scheduleDesktopStatus({
       now,
       preferredKind: "media",
-      preferredUntil: now,
+      preferredUntil: now + DESKTOP_STATUS_PREFERRED_WINDOW_MS,
       activeKinds: ["focus"],
       availableKinds: ["resident", "media", "focus"],
     });
@@ -152,7 +152,7 @@ describe("desktopStatusScheduler.test", () => {
     const expiredDecision = scheduleDesktopStatus({
       now,
       preferredKind: "media",
-      preferredUntil: now - DESKTOP_STATUS_PREFERRED_WINDOW_MS * 4 - 1,
+      preferredUntil: now,
       activeKinds: ["focus"],
       availableKinds: ["resident", "media", "focus"],
     });

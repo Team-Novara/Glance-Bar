@@ -1,5 +1,6 @@
 {
   "common": {
+    "noActivity": "No current activity",
     "enabled": "Enabled",
     "disabled": "Disabled"
   },

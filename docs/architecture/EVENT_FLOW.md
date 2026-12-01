@@ -7,7 +7,7 @@ HubProvider
   -> connectProviderToEventBus
   -> HubEventBus
   -> aggregateDesktopStatusInput
-  -> resolveDesktopStatusState / SchedulerService
+  -> SchedulerService
   -> renderDesktopStatusTemplate
 ```
 
@@ -25,7 +25,7 @@ system payload when the bus snapshot no longer contains an active event.
 
 ## Aggregation, resolution, and scheduling
 
-Aggregation turns active hub events and runtime facts into desktop-status inputs. The resolver combines those inputs with configured templates and delegates visible-kind selection to the scheduler policy. The stateful scheduler service emits changes at its own cadence; it does not own event collection or UI state.
+Aggregation turns active hub events and runtime facts into desktop-status inputs. On the live desktop, effects feed available kinds and manual selections to the stateful scheduler. React renders its selected kind against the current observations. An explicitly chosen guest with no current observation shows an empty card without actions. Standalone snapshots can use the pure resolver. Both paths treat `preferredUntil` as an absolute, exclusive deadline. A new selection pins its card for 20 seconds from that click.
 
 ## Refresh and fallback
 

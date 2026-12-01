@@ -1,8 +1,9 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import * as monitor from "@/runtime/system/systemMonitorRuntime";
 
+import * as settings from "./hooks/useSettingsUI";
 import { DesktopPage } from "./DesktopPage";
 
 afterEach(() => {
@@ -46,4 +47,74 @@ it("displays observed downloads and returns to the resident card after an unconf
   expect(screen.queryByText("Download ended")).not.toBeInTheDocument();
   expect(container.querySelector(".product-status-icon-resident")).toBeInTheDocument();
   unmount();
+});
+
+it("shows the selected card immediately, renews its deadline and resumes automatic priority", async () => {
+  vi.useFakeTimers();
+  vi.spyOn(settings, "useSettingsUI").mockReturnValue({
+    settingsOpen: true,
+    openSettings: vi.fn(),
+    closeSettings: vi.fn(),
+    showNativeContextMenu: vi.fn(),
+    handleOpenSettingsClick: vi.fn(),
+  });
+  vi.spyOn(monitor, "getDownloadMonitorSupport").mockReturnValue("available");
+  vi.spyOn(monitor, "loadDownloadState").mockResolvedValue(undefined);
+  const downloads = vi.spyOn(monitor, "onDownloadChanged").mockResolvedValue(() => {});
+  const media = vi.spyOn(monitor, "onMediaSessionChanged").mockResolvedValue(() => {});
+  const { container, unmount } = render(<DesktopPage />);
+  const card = within(container.querySelector(".product-status-center")!);
+  const chooseMedia = () => fireEvent.click(screen.getByRole("button", { name: "Media" }));
+  await act(async () => {
+    media.mock.calls[0]![0]({
+      available: true,
+      playbackStatus: "playing",
+      title: "My track",
+      artist: "Player",
+      progress: 50,
+      code: "available",
+      checkedAt: Date.now(),
+    });
+    downloads.mock.calls[0]![0]({
+      status: "active",
+      activeDownloads: 1,
+      progressAccuracy: "none",
+      controllable: false,
+      code: "available",
+      checkedAt: Date.now(),
+    });
+  });
+  expect(card.getByText("Downloading")).toBeInTheDocument();
+  chooseMedia();
+  expect(card.getByText("My track")).toBeInTheDocument();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(5_000);
+  });
+  chooseMedia();
+  act(() => {
+    media.mock.calls[0]![0]({
+      available: false,
+      playbackStatus: "unavailable",
+      title: "",
+      artist: "",
+      progress: 0,
+      code: "no-session",
+      checkedAt: Date.now(),
+    });
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(19_999);
+  });
+  expect(card.getByText("Media")).toBeInTheDocument();
+  expect(card.getByText("No current activity")).toBeInTheDocument();
+  expect(card.queryByRole("button")).not.toBeInTheDocument();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1);
+  });
+  expect(card.getByText("Downloading")).toBeInTheDocument();
+  chooseMedia();
+  unmount();
+  const next = render(<DesktopPage />);
+  expect(next.container.querySelector(".product-status-icon-resident")).toBeInTheDocument();
+  next.unmount();
 });
