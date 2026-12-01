@@ -53,12 +53,14 @@ Windows machine** (see [WINDOWS_SHELL_VERIFICATION.md](../qa/WINDOWS_SHELL_VERIF
   reports a neutral "Download ended — outcome could not be confirmed" state. It
   never labels that case as success or failure.
 
-### 3.2 Downloads — browser matrix unrecorded
+### 3.2 Downloads on the frozen candidate
 
-The required real-Windows matrix (Chrome `.crdownload`, Edge, Firefox `.part`,
-two concurrent downloads, app start mid-download, unavailable Downloads
-directory — plan Week 1 Day 6) has **not been recorded**. Browser- and
-version-specific detection gaps, if any, are unknown. **Pending evidence.**
+Hosted Windows Server 2022 runs verified two concurrent real downloads in Chrome,
+Edge and Firefox. When Firefox was already downloading at startup, the installed
+candidate showed both transfers on its first populated card. Removing the
+temporary files produced a neutral ending followed by Resident. An inaccessible
+Downloads directory on the frozen RC1 and a normal workday on a physical desktop
+remain open. [Installed browser and startup results](CANDIDATE_FREEZE.md#freeze-record)
 
 ### 3.3 Focus — conditional Stop action
 
