@@ -233,7 +233,26 @@
     "resume": "Resume download",
     "cancel": "Cancel download",
     "controlFailed": "Download control failed",
-    "progressUnknown": "Download progress unavailable"
+    "progressUnknown": "Download progress unavailable",
+    "observation": {
+      "active": {
+        "title_one": "Downloading",
+        "title_other": "{{count}} downloads",
+        "detail": "In progress"
+      },
+      "completed": {
+        "title": "Download complete",
+        "detail": "Saved to Downloads"
+      },
+      "ended_unknown": {
+        "title": "Download ended",
+        "detail": "Outcome could not be confirmed"
+      },
+      "error": {
+        "title": "Download unavailable",
+        "detail": "Download activity could not be read"
+      }
+    }
   },
   "update": {
     "installNow": "Install now",
