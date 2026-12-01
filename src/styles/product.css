@@ -541,6 +541,7 @@ button {
   }
 
   .product-status-media-time {
+    margin-inline-start: auto;
     color: #5f6f88;
     font-size: 10.5px;
     font-weight: 680;

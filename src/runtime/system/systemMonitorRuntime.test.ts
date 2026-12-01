@@ -408,6 +408,22 @@ describe("systemMonitorRuntime.test", () => {
       assert.equal(result?.durationMs, undefined);
     });
 
+    it("rejects malformed transport support and contradictory unsupported sessions", () => {
+      const wire = {
+        available: true,
+        playbackStatus: "playing",
+        progress: 20,
+        code: "available",
+        checkedAt: 1,
+      };
+      for (const invalid of [
+        { ...wire, controllable: "false" },
+        { ...wire, code: "unsupported" },
+      ]) {
+        assert.equal(parseMediaSessionChangedPayload(invalid), undefined);
+      }
+    });
+
     it("rejects negative timeline values and implausibly future timestamps", () => {
       assert.equal(
         parseMediaSessionChangedPayload({

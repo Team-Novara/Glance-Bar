@@ -1150,6 +1150,7 @@ describe("tauriRuntime.test", () => {
           durationMs: 195_000,
           code: "available",
           checkedAt: 1_780_743_600_000,
+          controllable: false,
           title: "Private video title",
           app: "Private browser",
         };
@@ -1170,7 +1171,8 @@ describe("tauriRuntime.test", () => {
         result.event?.payload && "time" in result.event.payload ? result.event.payload.time : "",
         "1:05 / 3:15",
       );
-      assert.equal(result.event?.metadata?.provider, "windows-media-session");
+      assert.equal(result.event?.metadata?.provider, "native-media-session");
+      assert.equal(result.event?.payload?.controllable, false);
       assert.equal(result.event?.metadata?.privacy, "coarse");
       // event.payload uses a placeholder title, never the real media title
       assert.equal(result.event?.payload?.title, "Media session");
@@ -1233,6 +1235,24 @@ describe("tauriRuntime.test", () => {
     if (result.ok) {
       assert.equal(result.status.code, "no-timeline");
       assert.equal(result.event?.type, "music");
+    }
+  });
+
+  it("rejects malformed transport support and contradictory unsupported sessions", async () => {
+    const wire = {
+      available: true,
+      playbackStatus: "playing",
+      progress: 20,
+      code: "available",
+      checkedAt: 1,
+    };
+    for (const invalid of [
+      { ...wire, controllable: "false" },
+      { ...wire, code: "unsupported" },
+    ]) {
+      const result = await loadTauriMediaSessionStatus({ invoke: async () => invalid });
+      assert.equal(result.ok, false);
+      assert.equal(result.diagnostic.code, "malformed");
     }
   });
 

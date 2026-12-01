@@ -134,15 +134,38 @@ describe("createRealMediaSessionProvider", () => {
       expect(provider.metadata.mock).toBe(false);
     });
 
-    it("advertises a single media capability with origin=real", () => {
+    it("reports media observation as unsupported outside the native runtime", () => {
       const provider = createRealMediaSessionProvider();
       expect(provider.capabilities).toHaveLength(1);
       expect(provider.capabilities[0]).toEqual({
         id: "media",
         kind: "media",
         origin: "real",
-        support: "available",
+        support: "unsupported",
       });
+    });
+
+    it("updates observation support from native reads and events independently of playback", async () => {
+      const { fire } = captureListen();
+      const unsupported = makePlayingStatus({
+        available: false,
+        controllable: false,
+        playbackStatus: "unsupported",
+        code: "unsupported",
+      });
+      stubTauriMediaSession(makeMediaInvoke(unsupported));
+      const provider = createRealMediaSessionProvider();
+      expect(provider.capabilities[0]?.support).toBe("preflight");
+      provider.start();
+      await flushMicrotasks();
+      expect(provider.capabilities[0]?.support).toBe("unsupported");
+      fire({ ...unsupported, playbackStatus: "unavailable", code: "no-session" });
+      expect(provider.capabilities[0]?.support).toBe("available");
+      fire({ ...unsupported, playbackStatus: "unavailable", code: "provider-failed" });
+      expect(provider.capabilities[0]?.support).toBe("available");
+      fire(unsupported);
+      expect(provider.capabilities[0]?.support).toBe("unsupported");
+      provider.stop();
     });
 
     it("exposes the documented fallback poll constant (30_000ms)", async () => {
