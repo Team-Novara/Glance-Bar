@@ -1,0 +1,44 @@
+name: Replay installed macOS saved position
+
+on:
+  push:
+    branches: ["mac-position-proof/archive"]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  replay:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Type-check the window observer
+        run: xcrun swiftc -typecheck scripts/observe-installed-macos-app.swift
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46677550538
+          artifact-ids: 15505207055
+          merge-multiple: true
+          path: output/replay
+      - name: Verify the exact previously published application
+        working-directory: output/replay
+        run: |
+          set -euo pipefail
+          [[ $(cat commit.txt) == cf95fa3ed539cc331445c4fb074502df6be12992 ]]
+          [[ $(cat filename.txt) == Glance-Bar-arm64.app.zip ]]
+          [[ $(cat SHA256SUMS) == "25845fe9b22e91577221e2d50fa80e8fdf7f658f0181fe00dfc7338fdad11a58  Glance-Bar-arm64.app.zip" ]]
+          shasum -a 256 --check SHA256SUMS
+      - name: Observe recovery of a missing saved display
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/Applications"
+          parent=$(mktemp -d "$HOME/Applications/glance-position-validation.XXXXXX")
+          trap 'rm -rf "$parent"' EXIT
+          ditto -x -k output/replay/Glance-Bar-arm64.app.zip "$parent"
+          app="$parent/Glance Bar.app"
+          codesign --verify --strict "$app"
+          swift scripts/observe-installed-macos-app.swift "$app" --position
