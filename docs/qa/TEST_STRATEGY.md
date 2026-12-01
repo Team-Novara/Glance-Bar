@@ -20,6 +20,23 @@
 - UI template changes require accessible rendering coverage where meaningful.
 - Native command changes require TypeScript boundary parsing/fallback coverage and Rust checks.
 
+## Linux download observation
+
+On a Linux machine with the Tauri build dependencies, run the browser fixture from the repository root.
+
+```sh
+npm ci
+npx playwright install chromium
+node scripts/test-linux-downloads.mjs
+dbus-run-session -- node scripts/test-linux-downloads.mjs --firefox
+```
+
+Set `GLANCE_CHROMIUM` to use a system Chromium. The Firefox fixture uses the installed Mozilla browser, or the executable named by `GLANCE_FIREFOX`. The fixture builds the native reader with `linux-downloads-validation`, serves controlled transfers over loopback and isolates the browser profile, home and XDG configuration. It checks two concurrent transfers, an initial snapshot during a transfer, cancellation, a successful finish, a missing directory, recovery and disabled XDG settings. A non-root run also checks a directory with read permission removed.
+
+The Linux observer scans regular Chromium `.crdownload` and Firefox `.part` markers in the configured directory once per second. It ignores symlinks and directories, caps the count at 1,000, and reports a read error if it cannot finish within 10,000 entries. Removing a marker can mean success, cancellation or failure. Disappearance of the last marker produces `ended_unknown` with indeterminate progress. The IPC payload contains only status, count, progress, accuracy, controllability, diagnostic code and check time.
+
+Chromium 156.0.8078.79 on Debian 13 exercised the native reader. A production frontend in a locally built Tauri app under X11/WebKit showed Resident, Downloading, 2 downloads, Downloading, Download ended and Resident. It also showed Download unavailable when the test directory was removed and recovered after recreation. Hosted Firefox 160.0.1 on Ubuntu produced two natural `.part` files, then one, then zero as the two transfers completed. The Firefox fixture checks the same production reader and bounded IPC projection as Chromium. The installed Ubuntu x64 preview displayed real Chromium download activity and returned to Resident eight seconds after an unconfirmed end. [Installed Ubuntu preview](https://github.com/Team-Novara/Glance-Bar/actions/runs/46697184972/job/142820321466) [Firefox marker observation](https://github.com/Team-Novara/Glance-Bar/actions/runs/46682172672/job/142766232633)
+
 ## Commands
 
 ```bash
@@ -36,20 +53,3 @@ journey, and the production build. The Showcase journey forces the
 `i18nextLng` browser cache key to English and verifies that Tauri fixture events
 are scoped to `/showcase`; navigating to `/desktop` must not inherit the fixture
 payload.
-
-## Linux download observation
-
-On a Linux machine with the Tauri build dependencies, run the browser fixture from the repository root.
-
-```sh
-npm ci
-npx playwright install chromium
-node scripts/test-linux-downloads.mjs
-dbus-run-session -- node scripts/test-linux-downloads.mjs --firefox
-```
-
-Set `GLANCE_CHROMIUM` to use a system Chromium. The Firefox fixture uses the installed Mozilla browser, or the executable named by `GLANCE_FIREFOX`. The fixture builds the native reader with `linux-downloads-validation`, serves controlled transfers over loopback and isolates the browser profile, home and XDG configuration. It checks two concurrent transfers, an initial snapshot during a transfer, cancellation, a successful finish, a missing directory, recovery and disabled XDG settings. A non-root run also checks a directory with read permission removed.
-
-The Linux observer scans regular Chromium `.crdownload` and Firefox `.part` markers in the configured directory once per second. It ignores symlinks and directories, caps the count at 1,000, and reports a read error if it cannot finish within 10,000 entries. Removing a marker can mean success, cancellation or failure. Disappearance of the last marker produces `ended_unknown` with indeterminate progress. The IPC payload contains only status, count, progress, accuracy, controllability, diagnostic code and check time.
-
-Chromium 156.0.8078.79 on Debian 13 exercised the native reader. A production frontend in a locally built Tauri app under X11/WebKit showed Resident, Downloading, 2 downloads, Downloading, Download ended and Resident. It also showed Download unavailable when the test directory was removed and recovered after recreation. Hosted Firefox 160.0.1 on Ubuntu produced two natural `.part` files, then one, then zero as the two transfers completed. The Firefox fixture checks the same production reader and bounded IPC projection as Chromium. Packaged desktop coverage remains pending. [Firefox marker observation](https://github.com/Team-Novara/Glance-Bar/actions/runs/46682172672/job/142766232633)

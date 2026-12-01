@@ -12,9 +12,14 @@ default-run = "app"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [features]
+linux-downloads-validation = ["dep:dirs"]
 linux-mpris-validation = []
 linux-focus-validation = []
-linux-downloads-validation = ["dep:dirs"]
+macos-window-check = []
+
+[[example]]
+name = "macos_window_level"
+required-features = ["macos-window-check"]
 
 [lib]
 name = "app_lib"

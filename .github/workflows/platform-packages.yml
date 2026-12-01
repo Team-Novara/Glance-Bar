@@ -54,6 +54,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev bubblewrap dbus-x11 openbox xdotool xvfb xauth
+      - name: Install the Xfce tray host and X11 window tools
+        if: runner.os == 'Linux' && env.MPRIS_VALIDATION == '0'
+        run: sudo apt-get install -y --no-install-recommends xfce4-panel wmctrl x11-utils at-spi2-core gir1.2-atspi-2.0 python3-gi gsettings-desktop-schemas
       - name: Install media and accessibility test tools
         if: env.MPRIS_VALIDATION == '1'
         run: bash scripts/install-ubuntu-media-tools.sh at-spi2-core gir1.2-atspi-2.0 python3-gi gsettings-desktop-schemas
