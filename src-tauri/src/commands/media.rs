@@ -32,6 +32,7 @@ pub async fn get_media_session_status(
         .recv_timeout(std::time::Duration::from_secs(5))
         .unwrap_or_else(|_| MediaSessionStatus {
             available: false,
+            controllable: false,
             playback_status: "unavailable",
             progress: 0,
             position_ms: None,
@@ -43,23 +44,18 @@ pub async fn get_media_session_status(
         }))
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+#[tauri::command]
+pub async fn get_media_session_status(
+    monitor: tauri::State<'_, crate::media::linux::MediaMonitor>,
+) -> Result<MediaSessionStatus, String> {
+    Ok(monitor.current_status().await)
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 #[tauri::command]
 pub async fn get_media_session_status() -> Result<MediaSessionStatus, String> {
-    // Linux routes through the MPRIS provider so the STAGE6 validation gate
-    // in `media::linux` is the single switch that decides capability
-    // reporting; while the gate is off this returns the same bounded
-    // `unsupported` payload as before. Other non-Windows platforms (macOS)
-    // route through the macOS provider in `media::macos`, which currently
-    // reports the same bounded `unsupported` payload.
-    #[cfg(target_os = "linux")]
-    {
-        Ok(crate::media::linux::read_current_status())
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        Ok(crate::media::macos::read_current_status())
-    }
+    Ok(crate::media::macos::read_current_status())
 }
 
 #[cfg(windows)]
