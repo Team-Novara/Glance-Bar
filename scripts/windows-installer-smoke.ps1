@@ -3,7 +3,7 @@ param(
     [string]$CandidateCommit = $env:GITHUB_SHA,
     [string]$InstallerSha256,
     [string]$InstallerName,
-    [ValidateSet('chrome', 'msedge')][string]$DownloadBrowser
+    [ValidateSet('chrome', 'msedge', 'firefox')][string]$DownloadBrowser
 )
 $ErrorActionPreference = 'Stop'
 $artifact = 'output/downloaded-candidate'
