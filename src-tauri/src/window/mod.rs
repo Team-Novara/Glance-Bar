@@ -2,7 +2,7 @@
 // Platform window-policy module.
 // ---------------------------------------------------------------------------
 // Each platform owns one file behind the PlatformWindowPolicy trait:
-// windows.rs (real Win32 impl), macos.rs and linux.rs (stubs, TODO Stage6).
+// Windows uses Win32, macOS applies the floating level, and Linux gates its X11 policy.
 // commands/window.rs selects the active policy via #[cfg] and delegates the
 // unsafe / platform-specific work here, so the command layer stays thin.
 
@@ -29,7 +29,7 @@ pub trait PlatformWindowPolicy {
     /// Apply WS_EX_TOOLWINDOW and drop WS_EX_APPWINDOW (windows only).
     fn apply_tool_style(window: &WebviewWindow) -> Result<(), String>;
 
-    /// Pin the window topmost or send it to the bottom (windows only).
+    /// Apply the floating preference using the platform's window stacking policy.
     fn set_z_order(window: &WebviewWindow, floating: bool) -> Result<(), String>;
 
     /// True if the foreground window covers the nearest monitor (windows only).
