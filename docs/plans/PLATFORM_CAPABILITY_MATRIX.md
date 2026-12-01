@@ -1,6 +1,6 @@
 # Platform Capability Matrix
 
-> The October 2026 inventory forms the baseline. The December platform runs update the media and window rows with native results. The package record identifies the tested builds. [Native package checks](../qa/UNIX_PACKAGE_VALIDATION.md)
+> The October 2026 inventory forms the baseline. The December platform runs update the media and window rows with native results. The package record identifies the tested builds. [Native package checks](https://github.com/Team-Novara/Glance-Bar/blob/2522295eb0f7680e1fbfb9ba345b0261c0c31914/docs/qa/UNIX_PACKAGE_VALIDATION.md#verified-integration-packages--2026-12-01)
 
 **Coverage: 33 rows = 11 capabilities × 3 platforms.** The capabilities are
 the full platform-relevant surface of the tree: the 9 real provider kinds
