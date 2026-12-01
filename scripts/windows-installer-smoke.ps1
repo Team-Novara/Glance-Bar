@@ -5,6 +5,7 @@ param(
     [string]$InstallerName,
     [ValidateSet('chrome', 'msedge', 'firefox')][string]$DownloadBrowser,
     [ValidateSet('after-launch', 'at-launch')][string]$DownloadTiming = 'after-launch',
+    [switch]$ClipboardValidation,
     [string]$MediaObserver,
     [switch]$FocusValidation,
     [ValidateRange(0, 360)][int]$SoakMinutes = 0
@@ -101,7 +102,16 @@ try {
             Assert-NoOtherApp 0
             Record 'Confirmed two held browser transfers and no product process immediately before launch.'
         }
+        if ($ClipboardValidation) {
+            & powershell.exe -STA -NoProfile -NonInteractive -File "$PSScriptRoot/observe-windows-clipboard.ps1" -Seed
+            if ($LASTEXITCODE -ne 0) { throw 'Could not seed the disposable clipboard before launch.' }
+        }
         $app = Start-Process -FilePath $product -WorkingDirectory $installDir -PassThru
+        if ($ClipboardValidation) {
+            & powershell.exe -STA -NoProfile -NonInteractive -File "$PSScriptRoot/observe-windows-clipboard.ps1" -ProductId $app.Id -CandidateCommit $CandidateCommit -InstallerSha256 $digest
+            if ($LASTEXITCODE -ne 0) { throw 'Installed clipboard validation failed.' }
+            Record 'Verified startup silence, private copy notice, same-text renewal, expiry, and silent clear and image copy.'
+        }
         if ($staged) {
             $pendingPid = Join-Path $work 'product-pid.tmp'
             [IO.File]::WriteAllText($pendingPid, $app.Id.ToString())
