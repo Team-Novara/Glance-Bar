@@ -73,7 +73,7 @@ remain open. [Installed browser and startup results](CANDIDATE_FREEZE.md#freeze-
 
 ### 3.4 Media — Windows transport availability
 
-On the installed frozen RC1, Windows reported Pause available for a playing Chrome session and reported both skip actions unavailable. The player card still enabled Previous and Next. The post-RC1 fix tracks each action independently. Complete the two-player handoff and timeline checks on the target Windows configurations before release sign-off. [Installed Windows session](https://github.com/Team-Novara/Glance-Bar/actions/runs/46709192855/job/142863673282) · [Candidate verification](https://github.com/Team-Novara/Glance-Bar/pull/153) · [Per-action fix](https://github.com/Team-Novara/Glance-Bar/pull/155)
+On the installed frozen RC1, Windows reported Pause available for a playing Chrome session and reported both skip actions unavailable. The player card still enabled Previous and Next. The post-RC1 fix tracks each action independently. On hosted Windows, switching from Chrome to Edge and back, pausing and resuming Chrome, and returning to Resident for 25 seconds after both players exited all passed. Physical desktop configurations and timeline edge cases remain open. [Installed Windows session](https://github.com/Team-Novara/Glance-Bar/actions/runs/46709192855/job/142863673282) · [Two-player verification](https://github.com/Team-Novara/Glance-Bar/actions/runs/46711178092/job/142870758957) · [Per-action fix](https://github.com/Team-Novara/Glance-Bar/pull/155)
 
 ### 3.5 Developer states (npm / git / docker) — not implemented
 
