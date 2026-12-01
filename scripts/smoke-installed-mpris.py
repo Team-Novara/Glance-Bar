@@ -112,6 +112,9 @@ def expect_player_title(player):
 def main():
     pid = int(sys.argv[1])
     Atspi.set_timeout(1500, 3000)
+    if os.environ.get("REPLAY_TIMING") == "before-launch":
+        wait_for_view(pid, "Initial Media from existing VLC", lambda v: v["title"] and v["artist"] and not v["controls"])
+        return
     wait_for_view(pid, "Initial Resident card", lambda view: view["resident"] and not view["title"])
     fixture = Path(os.environ["XDG_RUNTIME_DIR"]) / "packaged-media.flac"
     subprocess.run([

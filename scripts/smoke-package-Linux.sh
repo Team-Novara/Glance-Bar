@@ -20,7 +20,17 @@ if [[ ${1:-} == --desktop ]]; then
   openbox >"$XDG_RUNTIME_DIR/openbox.log" 2>&1 &
   wm_pid=$!
   app_pid=''
+  player_pid=''
+  profile="$XDG_RUNTIME_DIR/mpris-methods.profile"
+  stdbuf -oL dbus-monitor --session --profile "type='method_call',interface='org.freedesktop.DBus',member='ListNames'" \
+    "type='method_call',path='/org/mpris/MediaPlayer2',interface='org.freedesktop.DBus.Properties'" > "$profile" &
+  monitor_pid=$!
   cleanup_desktop() {
+    if [[ -n "$app_pid" ]]; then
+      timeout 12s /usr/bin/python3 "$(dirname "$0")/diagnose-packaged-mpris.py" "$app_pid" "$profile" || true
+    fi
+    if [[ -n "$player_pid" ]]; then kill "$player_pid" 2>/dev/null || true; fi
+    kill "$monitor_pid" 2>/dev/null || true
     if [[ -n "$app_pid" && $(readlink "/proc/$app_pid/exe") == "$executable" ]]; then
       kill "$app_pid" 2>/dev/null || true
     fi
@@ -34,6 +44,19 @@ if [[ ${1:-} == --desktop ]]; then
     gsettings set org.gnome.desktop.interface toolkit-accessibility true
     gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus \
       --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled '<true>'
+  fi
+  if [[ ${REPLAY_TIMING:-} == before-launch ]]; then
+    track="$XDG_RUNTIME_DIR/early.flac"
+    ffmpeg -nostdin -loglevel error -f lavfi -i anullsrc=r=22050:cl=mono -t 60 \
+      -metadata title="Glance validation track" -metadata artist="MPRIS fixture" "$track"
+    vlc --intf=dummy --extraintf=dbus --no-one-instance --no-video --aout=dummy --loop "$track" </dev/null &
+    player_pid=$!
+    for ((i=0; i<40; i++)); do
+      if [[ $(playerctl --player=vlc metadata xesam:title 2>/dev/null) == "Glance validation track" ]]; then break; fi
+      sleep .25
+    done
+    [[ $(playerctl --player=vlc metadata xesam:title) == "Glance validation track" ]]
+    echo "VLC exposed its track before GIO launched the installed product."
   fi
   gio launch "$desktop"
   for ((i=0; i<45; i++)); do

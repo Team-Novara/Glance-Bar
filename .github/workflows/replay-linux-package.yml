@@ -7,10 +7,16 @@ permissions:
   actions: read
 jobs:
   replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        timing: [after-ui, before-launch]
+    name: Replay MPRIS ${{ matrix.timing }}
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:
       MPRIS_VALIDATION: "1"
+      REPLAY_TIMING: ${{ matrix.timing }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
