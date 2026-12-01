@@ -11,7 +11,7 @@ codesign --verify --strict "$app"
 plist="$app/Contents/Info.plist"
 [[ $(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$plist") == com.glance.bar ]]
 exe=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$plist")
-lipo -verify_arch arm64 "$app/Contents/MacOS/$exe"
+lipo "$app/Contents/MacOS/$exe" -verify_arch arm64
 
 swift "$(dirname "$0")/observe-installed-macos-app.swift" "$app"
 rm -rf "$installed"
