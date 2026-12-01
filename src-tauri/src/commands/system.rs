@@ -237,12 +237,12 @@ pub fn cancel_download() -> Result<DownloadControlResult, String> {
 
 #[tauri::command]
 pub fn install_update() -> Result<DownloadControlResult, String> {
-    Ok(DownloadControlResult { success: true })
+    Ok(DownloadControlResult { success: false })
 }
 
 #[tauri::command]
 pub fn dismiss_notification() -> Result<DownloadControlResult, String> {
-    Ok(DownloadControlResult { success: true })
+    Ok(DownloadControlResult { success: false })
 }
 
 // ---------------------------------------------------------------------------
@@ -345,6 +345,12 @@ mod tests {
         assert!(!compute_overlay_policy(false, true, true));
         assert!(!compute_overlay_policy(false, false, false));
         assert!(!compute_overlay_policy(false, false, true));
+    }
+
+    #[test]
+    fn unsupported_actions_report_failure() {
+        assert!(!super::install_update().unwrap().success);
+        assert!(!super::dismiss_notification().unwrap().success);
     }
 
     #[test]

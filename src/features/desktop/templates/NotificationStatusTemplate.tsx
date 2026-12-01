@@ -22,7 +22,7 @@ export function NotificationStatusTemplate({ state }: NotificationStatusTemplate
 
   const handleDismiss = useCallback(async () => {
     const result = await dismissNotification();
-    if (result && !result.success) {
+    if (!result?.success) {
       showToast(t("notification.dismissFailed"));
     }
   }, [showToast, t]);

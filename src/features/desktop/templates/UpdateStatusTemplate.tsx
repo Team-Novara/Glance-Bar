@@ -23,7 +23,7 @@ export function UpdateStatusTemplate({ state }: UpdateStatusTemplateProps) {
 
   const handleInstall = useCallback(async () => {
     const result = await installUpdate();
-    if (result && !result.success) {
+    if (!result?.success) {
       showToast(t("update.installFailed"));
     }
   }, [showToast, t]);

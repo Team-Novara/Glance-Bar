@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { UpdateStatusTemplate } from "./UpdateStatusTemplate";
 import { mockUpdateState } from "../../../shared/test-util/fixtures";
 
@@ -19,6 +19,12 @@ describe("UpdateStatusTemplate", () => {
 
     // quality: "fixture" → translates to "Fixture" in English
     expect(screen.getByText("Fixture")).toBeInTheDocument();
+  });
+
+  it("reports installation failure when the runtime is unavailable", async () => {
+    render(<UpdateStatusTemplate state={mockUpdateState()} />);
+    fireEvent.click(screen.getByRole("button", { name: /install now/i }));
+    expect(await screen.findByText("Couldn't install update")).toBeInTheDocument();
   });
 
   it("renders the eyebrow text", () => {
