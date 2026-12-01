@@ -11,6 +11,10 @@ Download the `package-<target>-<commit>-attempt<N>` artifact from the run. Extra
 
 The `smoke-<target>-<commit>-attempt<N>` artifact contains the installer and window observations. On macOS, the observer also clicks the menu-bar icon when the runner already grants event-posting access and exposes a unique status item owned by the application. The log records whether this click ran. The Finder reopen check runs independently. Physical desktop verification still covers unobserved tray actions, actual login after reboot, saved preferences, display changes and platform-specific providers. [Platform checklist](../plans/STAGE6_CROSS_PLATFORM_DESIGN.md)
 
+## macOS saved-position recovery
+
+On a hosted single-display desktop, the package smoke gives only the validation process a temporary preferences profile. It seeds a position on a disconnected, larger display and launches the signed, installed app. The check compares the entire compact bar from WindowServer with the current AppKit work area, verifies the saved physical coordinates and scale, and repeats after a hidden cold launch and Finder recall. Physical display removal while running and mixed-DPI displays still require a hardware session.
+
 ## Linux tray recall
 
 The standard package job starts a single Status Tray plug-in in an isolated Xfce panel. On the private session bus it checks that the registered StatusNotifier item belongs to the installed product process and reads its exported menu order. After each window-manager close, the test locates the visible tray button through AT-SPI or its single XEmbed plug-in, right-clicks it and navigates the panel’s native GTK popup with the keyboard. WebKit must display the Resident metrics after **Show / Recall Status Center** and the Settings dialog after **Open Settings**. The smoke log records the Xfce version, PID and X11 window ID. [Tray observer](../../scripts/smoke-installed-tray.py)

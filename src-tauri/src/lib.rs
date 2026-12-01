@@ -379,7 +379,29 @@ pub fn run() {
                 Some(vec!["--minimized"]),
             ))?;
 
-            let preferences = crate::preferences::load_status_center_preferences(app.handle());
+            let mut preferences = crate::preferences::load_status_center_preferences(app.handle());
+            let status_window = app.get_webview_window(STATUS_WINDOW_LABEL);
+            if let Some(window) = status_window.as_ref() {
+                let restored = crate::commands::window::restore_status_window_position_for_window(
+                    window,
+                    preferences.window_position.as_ref(),
+                );
+                match (restored, preferences.window_position.as_mut()) {
+                    (Ok(Some(position)), Some(saved)) if position != *saved => {
+                        *saved = position;
+                        if let Err(error) = crate::preferences::persist_status_center_preferences(
+                            app.handle(),
+                            &preferences,
+                        ) {
+                            log::warn!("Could not save recovered status window position: {error}");
+                        }
+                    }
+                    (Err(error), _) => {
+                        log::warn!("Could not restore status window position: {error}")
+                    }
+                    _ => {}
+                }
+            }
             let menu_items = create_status_center_menu(app.handle(), &preferences)?;
             crate::tray::attach_tray(app.handle(), &preferences, toggle_status_center_window)?;
 
@@ -388,17 +410,13 @@ pub fn run() {
                 state.menu_items = Some(menu_items);
             }
 
-            if let Some(window) = app.get_webview_window(STATUS_WINDOW_LABEL) {
+            if let Some(window) = status_window {
                 crate::commands::window::disable_dwm_window_shadow(&window, shadow_shutdown);
                 if let Err(error) =
                     crate::commands::window::apply_overlay_preferences(app.handle(), &preferences)
                 {
                     log::warn!("Could not restore native overlay preference: {error}");
                 }
-                let _ = crate::commands::window::restore_status_window_position_for_window(
-                    &window,
-                    preferences.window_position.as_ref(),
-                );
 
                 let app_handle = app.handle().clone();
                 window.on_window_event(move |event| {
