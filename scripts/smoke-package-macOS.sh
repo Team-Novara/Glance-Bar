@@ -13,7 +13,14 @@ plist="$app/Contents/Info.plist"
 exe=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$plist")
 lipo "$app/Contents/MacOS/$exe" -verify_arch arm64
 
-swift "$(dirname "$0")/observe-installed-macos-app.swift" "$app"
+if [[ ${MAC_DOWNLOADS_VALIDATION:-0} == 1 ]]; then
+  /usr/libexec/PlistBuddy -c 'Print NSDownloadsFolderUsageDescription' "$plist" >/dev/null
+  export GLANCE_MAC_CARD_OBSERVER="$installed/check-download-card"
+  xcrun swiftc -parse-as-library "$(dirname "$0")/observe-macos-download-card.swift" -o "$GLANCE_MAC_CARD_OBSERVER"
+  swift "$(dirname "$0")/observe-installed-macos-app.swift" "$app" --downloads
+else
+  swift "$(dirname "$0")/observe-installed-macos-app.swift" "$app"
+fi
 rm -rf "$installed"
 trap - EXIT
 [[ ! -e "$app" ]]

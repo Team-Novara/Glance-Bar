@@ -160,7 +160,7 @@ func terminate(_ app: NSRunningApplication, executable: URL) async throws {
 }
 
 @MainActor
-func validate(_ bundle: URL, login: Bool) async throws {
+func validate(_ bundle: URL, login: Bool, downloads: Bool = false) async throws {
     guard let executable = Bundle(url: bundle)?.executableURL?.resolvingSymlinksInPath() else {
         throw SmokeFailure("Cannot identify the installed executable.")
     }
@@ -180,6 +180,23 @@ func validate(_ bundle: URL, login: Bool) async throws {
             }
         } else {
             log("Launch Services opened the compact window in the installed Glance Bar bundle.")
+            if downloads {
+                for browserArgs in [[], ["--firefox"]] as [[String]] {
+                    let fixture = Process()
+                    fixture.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+                    fixture.arguments = ["node", "scripts/test-browser-downloads.mjs"] + browserArgs
+                    var environment = ProcessInfo.processInfo.environment
+                    environment["GLANCE_MAC_INSTALLED_PID"] = String(app.processIdentifier)
+                    environment["GLANCE_MAC_INSTALLED_BUNDLE"] = bundle.path
+                    guard environment["GLANCE_MAC_CARD_OBSERVER"] != nil else {
+                        throw SmokeFailure("An installed-card observer is required.")
+                    }
+                    fixture.environment = environment
+                    try fixture.run()
+                    fixture.waitUntilExit()
+                    guard fixture.terminationStatus == 0 else { throw SmokeFailure("Installed download-card fixture failed.") }
+                }
+            }
         }
     } catch let observationError {
         log("Window observation failed: " + observationError.localizedDescription)
@@ -192,8 +209,9 @@ func validate(_ bundle: URL, login: Bool) async throws {
 
 let bundle = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true).resolvingSymlinksInPath()
 do {
-    try await validate(bundle, login: false)
-    try await validate(bundle, login: true)
+    let downloads = CommandLine.arguments.dropFirst(2).first == "--downloads"
+    try await validate(bundle, login: false, downloads: downloads)
+    if !downloads { try await validate(bundle, login: true) }
 } catch {
     FileHandle.standardError.write(Data(("Installed macOS check: " + error.localizedDescription + "\n").utf8))
     exit(1)
