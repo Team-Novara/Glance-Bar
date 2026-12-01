@@ -35,6 +35,12 @@ A separate session-manager check used the same archived package with Xfce Sessio
 
 A private Linux profile with a read-only autostart directory also exercised the native commands through the real WebKit page. Enabling and disabling returned operation-specific permission errors to JavaScript. The rejected responses contained no filesystem path, and restoring write access allowed both operations to succeed.
 
+## Linux preference persistence
+
+The standard package smoke uses the actual WebKit Settings controls to select English and then Simplified Chinese, and enable Lock Position. It checks the native StatusNotifier labels and the GTK context menu. After Quit and relaunch through the installed desktop entry, a new PID must restore the Chinese tray and Settings and the checked native lock item. Toggling the native item must update Settings and the preferences file. The check then returns the product to English and unlocked for the other package checks. [Preference observer](../../scripts/smoke-installed-preferences.py)
+
+Ubuntu 24.04 installed the standard Debian package from commit `40fc8b5` through APT. On Xfce 4.18.4/Openbox under X11, Quit ended PID 4014 and the desktop entry launched PID 4120. The new process restored Chinese and the native lock checkmark. The remaining tray, hidden-login and package purge checks also passed. An independent Debian Xfce 4.20.4/Openbox session reproduced the preference round trip using the same package. [Hosted run](https://github.com/Team-Novara/Glance-Bar/actions/runs/46726157882/job/142924597524) · [Standard package](https://github.com/Team-Novara/Glance-Bar/actions/runs/46720283675/artifacts/15527240580) · [X11 transcript](https://github.com/Team-Novara/Glance-Bar/actions/runs/46726157882/artifacts/15528602855)
+
 ## Linux MPRIS validation build
 
 The additional `package-x86_64-unknown-linux-gnu-mpris-validation-<commit>-attempt<N>` artifact contains a .deb with an `mpris-validation` package version and a `feature.txt` manifest. This build opts into the Cargo feature `linux-mpris-validation`. The standard Linux artifact uses the default feature set. Install one flavor at a time on a test machine, since both own the same Debian package name and desktop entry.

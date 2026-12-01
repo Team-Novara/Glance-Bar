@@ -64,6 +64,10 @@ if [[ ${1:-} == --desktop ]]; then
         if [[ ${MPRIS_VALIDATION:-0} == 1 || ${DESKTOP_PREVIEW:-0} == 1 ]]; then
           timeout --kill-after=5s 300s /usr/bin/python3 "$(dirname "$0")/smoke-installed-mpris.py" "$app_pid"
         else
+          if [[ ${GLANCE_TEST_MISSING_SPACE:-0} == 0 ]]; then
+            timeout --kill-after=5s 120s /usr/bin/python3 "$(dirname "$0")/smoke-installed-preferences.py" "$app_pid" "$panel_pid" "$desktop"
+            app_pid=$(installed_pid)
+          fi
           timeout --kill-after=5s 150s /usr/bin/python3 "$(dirname "$0")/smoke-installed-tray.py" "$app_pid" "$panel_pid"
         fi
         exit 0
