@@ -22,7 +22,7 @@ TRANSPORT = {locale["media"][key].casefold() for locale in LOCALES for key in ("
 NOT_FOUND = {locale["notFound"]["title"] for locale in LOCALES}
 
 
-def read_view(pid, diagnostic=False):
+def read_view(pid, diagnostic=False, extra_fields=None):
     """Restrict the accessibility walk to the installed application's subtree."""
     if os.readlink(f"/proc/{pid}/exe") != EXE:
         raise RuntimeError("The installed product process changed")
@@ -65,6 +65,7 @@ def read_view(pid, diagnostic=False):
                 pending.append(child)
     contents = "\n".join(labels)
     return {
+        **(extra_fields(labels, buttons) if extra_fields else {}),
         "nodes": nodes,
         "resident": "CPU" in contents and any(memory in contents for memory in MEMORY),
         "not_found": any(title in contents for title in NOT_FOUND),
@@ -75,14 +76,14 @@ def read_view(pid, diagnostic=False):
     }
 
 
-def wait_for_view(pid, description, predicate, stable_seconds=0):
+def wait_for_view(pid, description, predicate, stable_seconds=0, extra_fields=None):
     deadline = time.monotonic() + 40
     matched_since = None
     last = "waiting for the accessibility tree"
     previous = None
     while time.monotonic() < deadline:
         try:
-            last = read_view(pid)
+            last = read_view(pid, extra_fields=extra_fields)
             if last != previous:
                 print(f"{description} observation", last, flush=True)
                 previous = last
@@ -153,6 +154,10 @@ def main():
     # Resident normally alternates with live media after eight seconds. Observe
     # beyond that interval to distinguish withdrawal from a routine rotation.
     wait_for_view(pid, "Resident after VLC exit", lambda view: view["resident"] and not view["title"], stable_seconds=10)
+
+    if os.environ.get("DESKTOP_PREVIEW") == "1":
+        from linux_preview_observations import exercise_quiet_mode_and_download
+        exercise_quiet_mode_and_download(pid, wait_for_view, LOCALES)
 
 
 if __name__ == "__main__":
