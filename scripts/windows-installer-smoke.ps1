@@ -1,4 +1,10 @@
 # Run on the disposable Windows candidate runner after downloading the published NSIS artifact.
+param(
+    [string]$CandidateCommit = $env:GITHUB_SHA,
+    [string]$InstallerSha256,
+    [string]$InstallerName,
+    [ValidateSet('chrome', 'msedge')][string]$DownloadBrowser
+)
 $ErrorActionPreference = 'Stop'
 $artifact = 'output/downloaded-candidate'
 $report = 'output/windows-installer-smoke.txt'
@@ -34,12 +40,14 @@ try {
     $installers = @(Get-ChildItem -LiteralPath $artifact -Filter '*.exe' -File)
     if ($installers.Count -ne 1) { throw 'Expected exactly one published installer.' }
     $installer = $installers[0]
+    if ($InstallerName -and $installer.Name -cne $InstallerName) { throw 'Installer filename differs from the freeze record.' }
     $digest = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash
+    if ($InstallerSha256 -and $digest -cne $InstallerSha256) { throw 'Installer differs from the frozen SHA-256.' }
     $manifest = Get-Content -LiteralPath (Join-Path $artifact 'candidate.txt')
-    foreach ($expected in "Commit: $env:GITHUB_SHA", "Installer: $($installer.Name)", "SHA256: $digest") {
+    foreach ($expected in "Commit: $CandidateCommit", "Installer: $($installer.Name)", "SHA256: $digest") {
         if ($manifest -cnotcontains $expected) { throw "Artifact manifest mismatch for $expected" }
     }
-    Record "Verified $($installer.Name) at commit $env:GITHUB_SHA, SHA-256 $digest."
+    Record "Verified $($installer.Name) at commit $CandidateCommit, SHA-256 $digest."
 
     foreach ($scope in 'HKCU:', 'HKLM:') {
         foreach ($root in 'Software', 'Software\WOW6432Node') {
@@ -73,6 +81,12 @@ try {
             }
         }
         Record "Installed app.exe (PID $($app.Id)) stayed running for ten seconds. Observed a Glance Bar main window: $sawWindow."
+        if ($DownloadBrowser) {
+            if (!$sawWindow) { throw 'An installed product window is required to observe downloads.' }
+            node scripts/windows-browser-downloads.mjs $app.Id $DownloadBrowser $CandidateCommit $digest
+            if ($LASTEXITCODE -ne 0) { throw "$DownloadBrowser download-card validation failed." }
+            Record "Observed two $DownloadBrowser downloads, unconfirmed end and return to Resident in the installed product."
+        }
     } catch {
         # Keep the launch failure visible if uninstall also fails in the finally block.
         Record "Launch check failed: $($_.Exception.Message)"

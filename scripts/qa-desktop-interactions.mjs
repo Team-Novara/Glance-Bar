@@ -217,7 +217,7 @@ async function run() {
 
     // The shell section carries the product aria label (shell.ariaLabel).
     await page
-      .getByRole("region", { name: "Cober Windows Status Center" })
+      .getByRole("region", { name: "Glance Bar status center" })
       .waitFor({ state: "visible", timeout: 5_000 });
 
     // ── Product surface renders the honest browser-preview state ──

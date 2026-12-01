@@ -260,6 +260,14 @@ validated on a real Linux desktop.
   recorded, flip `LINUX_WINDOW_VALIDATED`, update the gate test, and
   revisit capability reporting.
 
+## Linux quiet-mode validation
+
+Linux packages report Focus as unsupported by default. Build with the Cargo feature `linux-focus-validation` to exercise the existing GNOME GSettings and KDE D-Bus readers. Unknown desktops stay unsupported, including legacy session paths that only contain the name of a supported desktop in a parent directory. The frontend waits for a native observation before advertising support. A successful inactive read establishes support without displaying a completion. A source failure clears any displayed session. Linux reports an empty profile and supplies neither a timer nor a Stop action.
+
+Run `scripts/test-linux-focus.sh` on Linux with the native build dependencies, `dbus-run-session`, dconf and the GNOME desktop settings schemas installed. It sets up a private user database and bus, enables and disables notification banners, and checks the inverse quiet-mode fact. It also exercises an unknown desktop. On a bus with no installed notification service it checks both the KDE absent-service and GNOME missing-schema paths.
+
+On Debian with `gsettings-desktop-schemas 48.0` and dconf 0.40, the opt-in Tauri app ran under Xvfb with its production frontend. WebKit's accessibility tree showed Focus on launch with banners disabled. Enabling banners produced a completion and then Resident after eight seconds. Disabling banners brought Focus back. Both Focus and completion had no action or progress indicator. The isolated bus had no Plasma notification service. Real GNOME Shell X11/Wayland and Plasma 6 notification-applet checks remain open.
+
 ## Linux focus implementation checkpoint - 2026-10-25
 
 The Linux focus capability now contains a complete observation-only
