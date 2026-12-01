@@ -107,7 +107,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libglib2.0-dev
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libglib2.0-dev libglib2.0-bin dbus-daemon dconf-gsettings-backend gsettings-desktop-schemas
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
@@ -124,6 +124,9 @@ jobs:
         if: matrix.os == 'macos-latest'
         timeout-minutes: 5
         run: cargo run --locked --manifest-path src-tauri/Cargo.toml --features macos-window-check --example macos_window_level
+      - name: Read Linux quiet mode in a private dconf session
+        if: matrix.os == 'ubuntu-latest'
+        run: scripts/test-linux-focus.sh
 
   build:
     name: build
