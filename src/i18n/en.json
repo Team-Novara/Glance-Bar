@@ -138,7 +138,8 @@
       },
       "autostart": {
         "title": "Start at login",
-        "description": "Open Glance Bar when you sign in."
+        "description": "Open Glance Bar when you sign in.",
+        "writeFailed": "Couldn’t change Start at login. Try again."
       }
     },
     "actions": {

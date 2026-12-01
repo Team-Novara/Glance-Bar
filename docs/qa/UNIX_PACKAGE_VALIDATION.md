@@ -33,7 +33,7 @@ A private Linux profile with a read-only autostart directory also exercised the 
 
 The additional `package-x86_64-unknown-linux-gnu-mpris-validation-<commit>-attempt<N>` artifact contains a .deb with an `mpris-validation` package version and a `feature.txt` manifest. This build opts into the Cargo feature `linux-mpris-validation`. The standard Linux artifact uses the default feature set. Install one flavor at a time on a test machine, since both own the same Debian package name and desktop entry.
 
-The validation job opens the installed desktop entry on its own session bus, verifies the initial Resident card, plays a generated tagged FLAC with VLC and confirms the title through MPRIS. It reads the installed WebKit view through AT-SPI to check the title, artist and absence of playback buttons. After VLC exits, the Resident metrics must stay visible beyond the normal eight-second rotation. The associated smoke artifact contains the results. Physical Linux desktop and player coverage remains in the [platform checklist](../plans/STAGE6_CROSS_PLATFORM_DESIGN.md).
+The validation job opens the installed desktop entry on a private session bus and verifies the initial Resident card. It starts two independent VLC instances with tagged tracks, changes the selected player's track and closes that player. For each transition, the same WebKit window must expose the current title and artist through AT-SPI, with no transport buttons. After the remaining player exits, Resident metrics must stay visible beyond the normal eight-second rotation. The associated smoke artifact contains the results. Physical Linux desktop and player coverage remains in the [platform checklist](../plans/STAGE6_CROSS_PLATFORM_DESIGN.md).
 
 ## Verified integration packages · 2026-12-01
 

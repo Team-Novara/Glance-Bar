@@ -5,7 +5,8 @@ param(
     [string]$InstallerName,
     [ValidateSet('chrome', 'msedge', 'firefox')][string]$DownloadBrowser,
     [ValidateSet('after-launch', 'at-launch')][string]$DownloadTiming = 'after-launch',
-    [string]$MediaObserver
+    [string]$MediaObserver,
+    [switch]$FocusValidation
 )
 $ErrorActionPreference = 'Stop'
 if ($DownloadTiming -eq 'at-launch' -and !$DownloadBrowser) { throw 'Startup validation requires a browser.' }
@@ -74,7 +75,19 @@ try {
     Copy-Item -LiteralPath $uninstaller -Destination $uninstallCopy
     $app = $null
     $staged = $null
+    $focusOriginal = $null
+    $focusRestoreError = $null
     try {
+        if ($FocusValidation) {
+            if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') {
+                throw 'Focus registry fixtures require a disposable hosted Windows runner.'
+            }
+            . "$PSScriptRoot/fixtures/windows-focus-registry.ps1"
+            $focusOriginal = Get-FocusRegistrySnapshot
+            Record "QuietHours before fixture: key existed=$($focusOriginal.HadKey), NFPEnabled existed=$($focusOriginal.HadValue), original kind=$($focusOriginal.Kind)."
+            Clear-FocusFixtureValue
+            if ((Get-FocusRegistrySnapshot).HadValue) { throw 'Could not prepare the unavailable Focus source before launch.' }
+        }
         if ($DownloadTiming -eq 'at-launch') {
             $ready = Join-Path $work 'transfers-ready'
             $argsForNode = @('scripts/windows-browser-downloads.mjs', '--await-product', $DownloadBrowser, $CandidateCommit, $digest, [IO.Path]::GetFileName($work))
@@ -102,6 +115,12 @@ try {
             }
         }
         Record "Installed app.exe (PID $($app.Id)) stayed running for ten seconds. Observed a Glance Bar main window: $sawWindow."
+        if ($FocusValidation) {
+            if (!$sawWindow) { throw 'An installed WebView2 window is required to observe Focus.' }
+            & powershell.exe -NoProfile -NonInteractive -File "$PSScriptRoot/observe-windows-focus-card.ps1" -ProductId $app.Id -CandidateCommit $CandidateCommit -InstallerSha256 $digest
+            if ($LASTEXITCODE -ne 0) { throw 'Installed Windows Focus validation failed.' }
+            Record 'Observed unavailable source and Resident, active Focus, Stop writing DWORD zero, timed completion and return to Resident.'
+        }
         if ($MediaObserver) {
             if (!$sawWindow) { throw 'An installed product window is required to observe media.' }
             node scripts/windows-media-players.mjs $app.Id $MediaObserver $CandidateCommit $digest | Tee-Object -FilePath output/windows-media-transcript.txt
@@ -124,6 +143,15 @@ try {
         Record "Launch check failed: $($_.Exception.Message)"
         throw
     } finally {
+        if ($null -ne $focusOriginal) {
+            try {
+                Restore-FocusRegistrySnapshot $focusOriginal
+                Record 'Restored the original QuietHours key, NFPEnabled presence, kind and value before uninstall.'
+            } catch {
+                $focusRestoreError = $_
+                Record "Focus fixture restoration failed: $($_.Exception.Message)"
+            }
+        }
         if ($staged -and !$staged.HasExited) {
             $staged.Kill($true)
             $staged.WaitForExit()
@@ -139,6 +167,7 @@ try {
         Assert-NoOtherApp 0
         Record 'Verified removal of the installed executable and absence of the product process.'
     }
+    if ($focusRestoreError) { throw $focusRestoreError }
     if (!$runningAtUninstall) { throw 'Product exited before silent uninstall began.' }
 } catch {
     Record "FAIL: $($_.Exception.Message)"

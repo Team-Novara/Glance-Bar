@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import time
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 import gi
@@ -11,8 +12,11 @@ import gi
 gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi, GLib
 
-TITLE = "Glance validation track"
-ARTIST = "MPRIS fixture"
+TRACKS = {
+    "Opening track": "Opening artist",
+    "Next track": "Next artist",
+    "Other player track": "Other player artist",
+}
 EXE = "/usr/bin/glance-bar"
 LOCALES = [
     json.loads(path.read_text()) for path in (Path(__file__).resolve().parents[1] / "src/i18n").glob("*.json")
@@ -68,8 +72,8 @@ def read_view(pid, diagnostic=False):
         "nodes": nodes,
         "resident": "CPU" in contents and any(memory in contents for memory in MEMORY),
         "not_found": any(title in contents for title in NOT_FOUND),
-        "title": TITLE in contents,
-        "artist": ARTIST in contents,
+        "titles": sorted(title for title in TRACKS if title in labels),
+        "artists": sorted(artist for artist in TRACKS.values() if artist in contents),
         "controls": sorted(buttons & TRANSPORT),
         **({"tree": tree} if diagnostic else {}),
     }
@@ -103,56 +107,89 @@ def wait_for_view(pid, description, predicate, stable_seconds=0):
     raise RuntimeError(f"{description}: timed out; last observation {last}")
 
 
-def expect_player_title(player):
+def expect_player_title(player, bus_name, title):
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
         if player.poll() is not None:
             raise RuntimeError("VLC exited before publishing its fixture")
         result = subprocess.run(
-            ["playerctl", "--player=vlc", "metadata", "xesam:title"],
+            ["playerctl", f"--player={bus_name}", "metadata", "xesam:title"],
             capture_output=True, text=True, timeout=3, check=False,
         )
-        if result.returncode == 0 and result.stdout.strip() == TITLE:
+        if result.returncode == 0 and result.stdout.strip() == title:
             state = subprocess.run(
-                ["playerctl", "--player=vlc", "status"], capture_output=True,
+                ["playerctl", f"--player={bus_name}", "status"], capture_output=True,
                 text=True, timeout=3, check=False,
             )
             if state.returncode == 0 and state.stdout.strip() == "Playing":
-                print("VLC is playing the fixture title on the private MPRIS bus.", flush=True)
+                print(f"{bus_name} is playing {title} on the private MPRIS bus.", flush=True)
                 return
         time.sleep(0.2)
     raise RuntimeError("VLC did not publish the known fixture title")
 
 
-def main():
-    pid = int(sys.argv[1])
-    Atspi.set_timeout(1500, 3000)
-    wait_for_view(pid, "Initial Resident card", lambda view: view["resident"] and not view["title"])
-    fixture = Path(os.environ["XDG_RUNTIME_DIR"]) / "packaged-media.flac"
+def make_track(directory, title):
+    fixture = directory / f"{title}.flac"
     subprocess.run([
         "ffmpeg", "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=22050:cl=mono",
-        "-t", "60", "-metadata", f"title={TITLE}", "-metadata", f"artist={ARTIST}", str(fixture),
+        "-t", "60", "-metadata", f"title={title}", "-metadata", f"artist={TRACKS[title]}", str(fixture),
     ], check=True, timeout=15)
+    return fixture
+
+
+@contextmanager
+def playing(fixture):
     with subprocess.Popen([
         "vlc", "--intf=dummy", "--extraintf=dbus", "--no-one-instance", "--no-video",
         "--aout=dummy", "--loop", str(fixture),
     ], stdin=subprocess.DEVNULL) as player:
         try:
-            expect_player_title(player)
-            wait_for_view(
-                pid, "Read-only Media card",
-                lambda view: view["title"] and view["artist"] and not view["resident"] and not view["controls"],
-                stable_seconds=1,
-            )
+            yield player
         finally:
             player.terminate()
             try:
                 player.wait(timeout=4)
             except subprocess.TimeoutExpired:
                 player.kill()
+
+
+def expect_media_card(pid, title):
+    wait_for_view(
+        pid, f"Read-only Media card for {title}",
+        lambda view: view["titles"] == [title] and view["artists"] == [TRACKS[title]]
+        and not view["resident"] and not view["controls"],
+        stable_seconds=1,
+    )
+
+
+def resident(view):
+    return view["resident"] and not view["titles"] and not view["artists"] and not view["controls"]
+
+
+def main():
+    pid = int(sys.argv[1])
+    Atspi.set_timeout(1500, 3000)
+
+    wait_for_view(pid, "Initial Resident card", resident)
+    directory = Path(os.environ["XDG_RUNTIME_DIR"])
+    fixtures = {title: make_track(directory, title) for title in TRACKS}
+    # Start the second player after the first owns the well-known MPRIS name.
+    # Keep it alive while the first exits so the handoff reaches the same view.
+    with ExitStack() as players:
+        with playing(fixtures["Opening track"]) as first:
+            expect_player_title(first, "vlc", "Opening track")
+            expect_media_card(pid, "Opening track")
+            second = players.enter_context(playing(fixtures["Other player track"]))
+            expect_player_title(second, f"vlc.instance{second.pid}", "Other player track")
+            subprocess.run(["playerctl", "--player=vlc", "open", fixtures["Next track"].as_uri()],
+                           check=True, timeout=3)
+            expect_player_title(first, "vlc", "Next track")
+            expect_media_card(pid, "Next track")
+        expect_media_card(pid, "Other player track")
+
     # Resident normally alternates with live media after eight seconds. Observe
     # beyond that interval to distinguish withdrawal from a routine rotation.
-    wait_for_view(pid, "Resident after VLC exit", lambda view: view["resident"] and not view["title"], stable_seconds=10)
+    wait_for_view(pid, "Resident after both VLC players exit", resident, stable_seconds=10)
 
 
 if __name__ == "__main__":
