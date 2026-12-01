@@ -27,15 +27,28 @@ Hosted builds run the twelve release checks before building the Windows x64 NSIS
 
 ### Linux and macOS · in parallel with Windows self-testing
 
-Development and hosted validation on Linux and macOS can proceed while Windows RC1 is in field testing. Each package is tied to a commit. Record the OS, architecture, window system, observed behavior and remaining physical checks for that package. [Native package checks](../qa/UNIX_PACKAGE_VALIDATION.md) · [Platform capability matrix](PLATFORM_CAPABILITY_MATRIX.md)
+Development and hosted validation on Linux and macOS can proceed while Windows RC1 is in field testing. Each package is tied to a commit. Record the OS, architecture, window system, observed behavior and remaining physical checks for that package. [Native package checks](https://github.com/Team-Novara/Glance-Bar/blob/cf95fa3ed539cc331445c4fb074502df6be12992/docs/qa/UNIX_PACKAGE_VALIDATION.md) · [Platform capability matrix](PLATFORM_CAPABILITY_MATRIX.md)
 
-| Milestone | Deliverable | Hardware acceptance |
+On Ubuntu 24.04 x64, the installed opt-in MPRIS package from `cf95fa3` launched from its desktop entry, showed a real VLC track and artist without transport controls, returned to Resident for ten seconds after VLC exited, and passed package removal. The standard Linux package passed its own launch and removal job. The Apple Silicon recall job from that run still needed a replay. [Linux MPRIS check](https://github.com/Team-Novara/Glance-Bar/actions/runs/46677550538/job/142749507700) · [Standard Linux check](https://github.com/Team-Novara/Glance-Bar/actions/runs/46677550538/job/142749507800)
+
+The visible media artist is now available to screen readers. macOS PR checks run on the Apple Silicon packaging image, with coverage on the latest hosted macOS image retained on pushes to `main`. [PR #127](https://github.com/Team-Novara/Glance-Bar/pull/127) · [PR #128](https://github.com/Team-Novara/Glance-Bar/pull/128)
+
+### Cross-platform delivery queue
+
+The IDs below match the Secretary's task records. States are the 2026-12-01 checkpoint. Check the linked PRs and their latest runs when resuming. [CXWorkflow handoff](../../AGENTS.md#resuming-cxworkflow-development)
+
+| Task ID | Checkpoint | Observable acceptance |
 | --- | --- | --- |
-| Linux L1 · 1 week | Install the `.deb`, verify the desktop shell and wire up ongoing read-only MPRIS media updates. | Check tray recall, preferences and uninstall. Use two players to verify session selection, track changes, exit and recovery on the packaged desktop. |
-| Linux L2 · 1–2 weeks | Validate X11 window policy and GNOME/KDE focus observation separately. Align frontend capability reporting with validated native support. | Check X11 stacking and fullscreen avoidance, record the native Wayland fallback, and test each desktop's do-not-disturb toggle and unavailable service. Enable each capability with its evidence. |
-| macOS M1 · 1 week | Verify install, tray recall and settings persistence. Test whether the public media API can observe sessions owned by other apps. | Switch between two players and close each. Enable read-only media after reliable refresh and exit behavior are demonstrated. If observation fails, ship the validated shell with media reported as unavailable. Global focus remains unsupported. |
+| `linux-x11-policy` | Implementing | On an X11 desktop with a window manager, toggle Always Float and inspect the bar's actual stacking state. Make another window fullscreen, leave fullscreen, and verify suppression and recovery. Record the native Wayland fallback separately. |
+| `linux-focus-validation` | Implementing | Change GNOME's actual `show-banners` setting or the notification service's inhibition state on KDE. Verify a read-only card on activation, its removal when quiet mode clears, and an unavailable report when the source cannot be reached. Record each desktop and source exercised. [Focus sources](LINUX_FOCUS_FEASIBILITY.md) |
+| `linux-downloads` | Implementing | Use a redirected XDG Downloads directory and real browser downloads. Check startup mid-download, concurrent downloads, completion or cancellation, and an inaccessible directory. Verify that display and diagnostics contain counts and outcomes only. |
+| `macos-shell` | Testing | Exercise Always Float through Settings and the native context menu on one window with fullscreen avoidance off. Confirm both window levels and saved preferences. [PR #122](https://github.com/Team-Novara/Glance-Bar/pull/122) |
+| `macos-tray-recall` | Testing | Launch the installed arm64 bundle hidden with `--minimized`, reopen it using Launch Services, and confirm the same process owns the visible bar. Repeat after closing to the tray on a Mac. Record literal menu-bar interaction separately. [PR #129](https://github.com/Team-Novara/Glance-Bar/pull/129) |
+| `linux-desktop` / `macos-desktop` | Planned · physical desktops | On Linux, exercise tray recall and MPRIS selection, track changes and player exit with two players. On a Mac, check launch, menu-bar recall, saved preferences after restart and public media observation with two external players. Record each tested configuration and fallback before changing advertised support. [Platform checklists](STAGE6_CROSS_PLATFORM_DESIGN.md) |
+| `windows-selftest` | Planned · physical Windows | Complete the scenario and shell matrices on the frozen RC1, then record a six-hour workday with CPU, memory, tray recovery and unexpected transitions. [Windows shell checklist](../qa/WINDOWS_SHELL_VERIFICATION.md) |
+| `tester-sessions` | Planned · field reports | Collect a guided session and a normal-work session from each of three testers on the same RC. Review the evidence and unresolved issues before sign-off. [Release decision](../release/RELEASE_DECISION_TEMPLATE.md) |
 
-For subsequent Linux and macOS download work, validate the downloads directory, temporary-file conventions and permissions on each target before reusing the Windows observation contract.
+Once the Linux browser checks establish the download contract there, verify the macOS Downloads directory, temporary files and permission behavior before extending the observer to macOS.
 
 ## Product direction
 
