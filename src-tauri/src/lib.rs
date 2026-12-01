@@ -310,9 +310,15 @@ fn toggle_status_center_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
 // ---------------------------------------------------------------------------
 // Application entry point.
 // ---------------------------------------------------------------------------
+fn app_context() -> tauri::Context<tauri::Wry> {
+    // The macOS macro embeds one Info.plist symbol per binary. Both entry
+    // points need a fresh Context but must share the same macro expansion.
+    tauri::generate_context!()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let context = tauri::generate_context!();
+    let context = app_context();
     #[cfg(target_os = "macos")]
     let context = {
         let mut context = context;
