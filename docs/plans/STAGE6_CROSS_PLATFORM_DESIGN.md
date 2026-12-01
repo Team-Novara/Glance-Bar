@@ -51,7 +51,10 @@ Rust Now Playing reader during playback and again after the publisher exits.
 The observer runs in the Rust test harness. Packaged shell validation uses the
 installed application in a separate test.
 The report contains booleans for the synthetic markers and a bounded outcome.
-[Native observation workflow](../../.github/workflows/macos-media-observation.yml)
+Pull requests targeting `main` run the probe on the existing macOS 15 Rust
+CI runner when its source, fixture, workflow or Cargo inputs change. The
+standalone workflow covers matching pull requests against other branches,
+`platform-build/**` pushes and manual runs. [PR CI](../../.github/workflows/ci.yml) · [Standalone observation](../../.github/workflows/macos-media-observation.yml)
 
 The workflow reports `neither-observed` only when both publisher controls succeeded.
 A failed control produces `inconclusive-publisher-control`. Seeing both playing
