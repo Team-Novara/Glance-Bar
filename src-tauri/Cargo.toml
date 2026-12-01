@@ -12,9 +12,14 @@ default-run = "app"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [features]
+linux-downloads-validation = ["dep:dirs"]
 linux-mpris-validation = []
 linux-focus-validation = []
-linux-downloads-validation = ["dep:dirs"]
+macos-window-check = []
+
+[[example]]
+name = "macos_window_level"
+required-features = ["macos-window-check"]
 
 [lib]
 name = "app_lib"
@@ -34,6 +39,8 @@ sysinfo = "0.30"
 arboard = "3"
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-global-shortcut = "2.3.2"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios", target_os = "linux")))'.dependencies]
 tauri-plugin-autostart = "2"
 
 [target.'cfg(windows)'.dependencies]

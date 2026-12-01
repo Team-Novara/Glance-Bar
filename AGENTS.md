@@ -54,16 +54,25 @@ cargo clippy --manifest-path src-tauri/Cargo.toml -- -W clippy::all
 
 Before freezing a release candidate, run `node scripts/release-precheck.mjs` on a clean checkout and record its commit and result. The freeze procedure lists all 12 checks and the evidence needed for the candidate. [Candidate freeze procedure](docs/release/CANDIDATE_FREEZE.md)
 
+For Linux and macOS package changes, exercise the downloaded artifact on the target OS and record its commit and checksum. Distinguish checks run on a hosted desktop from the physical configurations still awaiting verification. Keep the standard Linux and opt-in MPRIS package results separate. [Native package checks](https://github.com/Team-Novara/Glance-Bar/blob/cf95fa3ed539cc331445c4fb074502df6be12992/docs/qa/UNIX_PACKAGE_VALIDATION.md)
+
 ## Resuming CXWorkflow development
 
-Use the official CLI from [jay77721/CXWorkflow](https://github.com/jay77721/CXWorkflow). From the shared Glance Bar checkout, run the following commands with the path to that CLI. Read the current task and latest Secretary brief before continuing a feature branch.
+Use the official CLI from a sibling checkout of `jay77721/CXWorkflow`. Run these commands from the primary Glance Bar checkout. Keep the same `GLANCE_ROOT` when working in a linked worktree. [Upstream CLI and role definitions](https://github.com/jay77721/CXWorkflow)
 
 ```sh
-python3 /path/to/CXWorkflow/scripts/cxwf.py --root "$PWD" status
-python3 /path/to/CXWorkflow/scripts/cxwf.py --root "$PWD" check
+GLANCE_ROOT="$(git rev-parse --show-toplevel)"
+CXWF_CLI="$(cd ../CXWorkflow && pwd)/scripts/cxwf.py"
+test -d "$GLANCE_ROOT/.cxworkflow" || python3 "$CXWF_CLI" --root "$GLANCE_ROOT" init
+python3 "$CXWF_CLI" --root "$GLANCE_ROOT" status
+python3 "$CXWF_CLI" --root "$GLANCE_ROOT" check --json
 ```
 
-The Secretary keeps task state, events, decisions and briefs in the checkout's local `.cxworkflow/`. Point the CLI at this same checkout from every worktree. On a fresh checkout with no workflow state, use the CLI's `init` command to start the local record. Track merged behavior and release evidence in the repository documents.
+On an existing checkout, read the latest Secretary brief in `.cxworkflow/briefs/`. On a fresh checkout, recover the active task IDs from the delivery queue. Match each in-flight item to its branch, PR, tested commit and latest CI run. Recreate missing tasks with `task add --id ID --title TITLE --owner ROLE` and record the verified handoff before assigning more work. The plan and GitHub links survive loss of the local state. [Delivery queue](docs/plans/GLANCE_BAR_PLAN.md#cross-platform-delivery-queue) · [Open PRs](https://github.com/Team-Novara/Glance-Bar/pulls)
+
+- **Commander** chooses the next small change and its acceptance check. **Secretary** records assignments, state transitions and exceptions in the shared store. Before starting a manual or scheduled run, check the Secretary's active owner and the matching GitHub PR and workflow run. Rejoin existing work or choose an independent queue item while another target is occupied or awaiting hardware.
+- **Developer** owns implementation on the task branch, commits in small steps and hands the commit and reproduction steps to Secretary as `ReadyForTest`. A separate **Tester** exercises the normal product entry point, records the build, platform and result, and moves the task to `Fixing` or `Accepted`. Return fixes to the Tester before merging under the protected-branch policy.
+- **Reporter** updates the English plan at milestones with merged PRs, exact tested revisions and remaining evidence, then reports the accepted task to Secretary. **Observer (watchdog)** flags stalled ownership, duplicate runs and rate-limit pressure to Secretary at exceptions. Commander resolves them and adjusts concurrency. Sustained multi-module work can use CXWorkflow level 3 to staff all six roles.
 
 ## Documentation and Git
 

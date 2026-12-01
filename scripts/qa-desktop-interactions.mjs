@@ -214,6 +214,7 @@ async function run() {
     // ── Status bar container renders ──
     const statusWindow = page.getByTestId("desktop-preview");
     await statusWindow.waitFor({ state: "visible", timeout: 5_000 });
+    await page.locator('html[lang="en"]').waitFor({ state: "attached", timeout: 5_000 });
 
     // The shell section carries the product aria label (shell.ariaLabel).
     await page
