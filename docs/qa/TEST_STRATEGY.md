@@ -20,19 +20,6 @@
 - UI template changes require accessible rendering coverage where meaningful.
 - Native command changes require TypeScript boundary parsing/fallback coverage and Rust checks.
 
-## Linux X11 overlay
-
-Build the frontend and opt in to the native X11 window policy, then run the overlay check. The Linux X11 window policy workflow lists the Ubuntu dependencies.
-
-```bash
-npm ci
-npm run build
-cargo build --locked --manifest-path src-tauri/Cargo.toml --features linux-x11-window-validation,tauri/custom-protocol
-scripts/test-linux-x11-window.sh src-tauri/target/debug/app
-```
-
-The script starts a private Xvfb display, Openbox, the real Glance Bar webview, and a second GTK window. It opens Settings through the bar's native menu, activates the real preference controls, and reads both EWMH state and client stacking order. Active fullscreen, exit, and the disabled avoidance setting are checked separately. Physical X11 and XWayland desktop validation remains open.
-
 ## Commands
 
 ```bash
@@ -49,3 +36,16 @@ journey, and the production build. The Showcase journey forces the
 `i18nextLng` browser cache key to English and verifies that Tauri fixture events
 are scoped to `/showcase`; navigating to `/desktop` must not inherit the fixture
 payload.
+
+## Linux X11 overlay
+
+Build the frontend and opt in to the native X11 window policy, then run the overlay check. The Linux X11 window policy workflow lists the Ubuntu dependencies.
+
+```bash
+npm ci
+npm run build
+cargo build --locked --manifest-path src-tauri/Cargo.toml --features linux-x11-window-validation,tauri/custom-protocol
+scripts/test-linux-x11-window.sh src-tauri/target/debug/app
+```
+
+The script starts a private Xvfb display, Openbox, the real Glance Bar webview, and a second GTK window. It opens Settings through the bar's native menu, activates the real preference controls, and reads both EWMH state and client stacking order. Active fullscreen, exit, and the disabled avoidance setting are checked separately. Physical X11 and XWayland desktop validation remains open.
