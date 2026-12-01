@@ -13,6 +13,9 @@ import { startFirefoxDownloads } from "./fixtures/windows-firefox-downloads.mjs"
 const [productOrMode, channel, candidateCommit, installerSha256, runDirectory] = process.argv.slice(2);
 const selfTest = productOrMode === "--self-test";
 const atLaunch = productOrMode === "--await-product";
+const outcome = process.env.GLANCE_DOWNLOAD_OUTCOME ?? "complete";
+assert.ok(["complete", "cancel"].includes(outcome));
+if (outcome === "cancel") assert.ok(channel === "chrome" && !atLaunch);
 let productId = productOrMode;
 if (!selfTest) {
   assert.equal(process.platform, "win32");
@@ -46,6 +49,7 @@ async function observe(state) {
     const process = spawn("powershell.exe", [
       "-NoProfile", "-NonInteractive", "-STA",
       "-File", "scripts/observe-windows-download-card.ps1", "-ProductId", productId, "-Expected", state,
+      ...(outcome === "cancel" ? ["-RejectCompletion"] : []),
     ], { stdio: "inherit" });
     process.on("error", reject);
     process.on("exit", code => code === 0 ? resolve() : reject(new Error(`UI Automation ${state}: ${code}`)));
@@ -90,7 +94,19 @@ async function startChromiumDownloads(url) {
       await page.goto(url);
       await page.getByRole("link", { name: `Download ${i + 1}` }).click();
     }
-    return { version, close: () => context.close() };
+    async function cancel(name) {
+      const manager = await context.newPage();
+      try {
+        await manager.goto("chrome://downloads/");
+        const item = manager.getByRole("row").filter({ has: manager.getByRole("gridcell", { name, exact: true }) });
+        await item.getByRole("button", { name: "More actions", exact: true }).click();
+        await manager.getByRole("menuitem", { name: "Cancel", exact: true }).click();
+        await manager.getByRole("gridcell", { name: `${name} Canceled`, exact: true }).waitFor();
+      } finally {
+        await manager.close();
+      }
+    }
+    return { version, cancel, close: () => context.close() };
   } catch (error) {
     await context.close();
     throw error;
@@ -139,19 +155,44 @@ try {
   } else {
     await observe("active");
   }
-  for (const response of held.values()) response.end(content.subarray(content.length / 2));
-  await observe("ended");
-  await waitFor("both completed browser downloads", async () => {
-    const names = await readdir(downloads);
-    return filenames.every(name => names.includes(name)) && !names.some(name => name.toLowerCase().endsWith(suffix));
-  });
-  for (const name of filenames) assert.ok((await readFile(path.join(downloads, name))).equals(content), "Browser file content differs");
-  console.log("Verified the completed contents of both fixture downloads.");
+  if (outcome === "cancel") {
+    for (const [index, name] of filenames.entries()) {
+      const response = held.get(name);
+      assert.ok(!response.destroyed && !response.writableEnded, "Transfer ended before the browser cancel action");
+      await browser.cancel(name);
+      await waitFor("Chrome to close the unfinished transfer", () => response.destroyed && !response.writableEnded);
+      observations.push({ state: "browser-marked-canceled", utc: new Date().toISOString() });
+      if (index === 0) {
+        await waitFor("only the second Chrome partial to remain", async () => {
+          const names = await readdir(downloads);
+          return !names.includes(name) && !names.includes(name + suffix) && names.includes(filenames[1] + suffix);
+        });
+        await observe("single-active");
+      }
+    }
+    await observe("ended");
+    await waitFor("Chrome to remove the fixture downloads", async () => {
+      const names = await readdir(downloads);
+      return !names.some(name => filenames.includes(name) || name.toLowerCase().endsWith(suffix));
+    });
+    console.log("Chrome marked both transfers Canceled through Download history; neither fixture file was saved.");
+  } else {
+    for (const response of held.values()) response.end(content.subarray(content.length / 2));
+    await observe("ended");
+    await waitFor("both completed browser downloads", async () => {
+      const names = await readdir(downloads);
+      return filenames.every(name => names.includes(name)) && !names.some(name => name.toLowerCase().endsWith(suffix));
+    });
+    for (const name of filenames) assert.ok((await readFile(path.join(downloads, name))).equals(content), "Browser file content differs");
+    console.log("Verified the completed contents of both fixture downloads.");
+  }
   await observe("resident");
   if (!selfTest) {
     await writeFile(`output/windows-browser-${channel}.json`, JSON.stringify({
       candidateCommit, installerSha256, browser: channel, version, timing: atLaunch ? "at-launch" : "after-launch", observations,
-      browserFilesVerified: 2, run: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT,
+      outcome, browserFilesVerified: outcome === "cancel" ? 0 : 2,
+      ...(outcome === "cancel" ? { canceledFilesAbsent: 2 } : {}),
+      run: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT,
     }, null, 2) + "\n");
   }
 } finally {
