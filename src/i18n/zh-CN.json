@@ -196,8 +196,7 @@
     "focusSessionEnded": "专注会话已结束",
     "focusSessionEndedDetail": "该会话已不再活动",
     "doNotDisturb": "请不打扰",
-    "profileModeEnabled": "{{profile}} 模式已启用",
-    "focusAssistEnabled": "专注助手已启用"
+    "profileModeEnabled": "{{profile}} 模式已启用"
   },
   "diagnostics": {
     "live": "实时",
