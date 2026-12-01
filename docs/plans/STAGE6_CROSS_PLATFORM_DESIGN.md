@@ -145,6 +145,18 @@ validated on a real Mac.
   `MACOS_MEDIA_VALIDATED`, update the gate test, and revisit capability
   reporting.
 
+## macOS window level
+
+The native Settings command, context menu and startup path apply the effective overlay preference to the status window. This also runs when fullscreen avoidance polling is disabled. On macOS, `MacPolicy` applies the preference through Tauri's public `WebviewWindow::set_always_on_top`. The locked Tao backend sets the AppKit window level to floating when enabled and ordinary when disabled. The command propagates native dispatch errors. Applying the preference leaves Space membership and activation policy alone.
+
+The macOS CI job uses a live webview and an isolated preferences directory. With fullscreen avoidance disabled, it calls the product’s context-menu handler to turn floating on and off, then repeats through the Settings command. Each transition verifies native level readback and the saved preference. The check requires a logged-in macOS desktop.
+
+```sh
+cargo run --locked --manifest-path src-tauri/Cargo.toml --features macos-window-check --example macos_window_level
+```
+
+On a physical Mac, repeat the two transitions using Settings and the context menu, relaunch with each saved preference, and record behavior across displays and Spaces. Another application's fullscreen state and native tool-window styling remain unverified. [Tauri window API](https://docs.rs/tauri/2.11.2/tauri/webview/struct.WebviewWindow.html#method.set_always_on_top)
+
 ## Linux window policy implementation checkpoint - 2026-10-24
 
 The Linux platform window policy (`src-tauri/src/window/linux.rs`) now

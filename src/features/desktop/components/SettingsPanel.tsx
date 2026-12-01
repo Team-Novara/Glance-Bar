@@ -114,6 +114,7 @@ export function SettingsPanel({
   onClose,
 }: SettingsPanelProps) {
   const { t, i18n: i18nInstance } = useTranslation();
+  const displayedLanguage = i18nInstance.resolvedLanguage;
   const settingsCopy = useMemo(() => getDesktopStatusSettingsCopy(), [i18nInstance.language, t]);
   const templateDescriptors = useMemo(
     () => getDesktopStatusTemplateDescriptors(),
@@ -240,10 +241,10 @@ export function SettingsPanel({
               icon={Globe}
               title={t("settings.language.zh-CN")}
               description={
-                i18nInstance.language === "zh-CN" ? t("common.enabled") : t("common.disabled")
+                displayedLanguage === "zh-CN" ? t("common.enabled") : t("common.disabled")
               }
             >
-              {i18nInstance.language === "zh-CN" ? (
+              {displayedLanguage === "zh-CN" ? (
                 <span className="win11-check-badge">
                   <Check size={12} strokeWidth={2.5} />
                 </span>
@@ -254,19 +255,19 @@ export function SettingsPanel({
                 type="button"
                 className="win11-row-overlay"
                 onClick={() => onSelectLanguage("zh-CN")}
+                lang="zh-CN"
                 aria-label={t("settings.language.zh-CN")}
+                aria-pressed={displayedLanguage === "zh-CN"}
               />
             </SettingRow>
 
             <SettingRow
               icon={Globe}
               title={t("settings.language.en")}
-              description={
-                i18nInstance.language === "en" ? t("common.enabled") : t("common.disabled")
-              }
+              description={displayedLanguage === "en" ? t("common.enabled") : t("common.disabled")}
               isLast
             >
-              {i18nInstance.language === "en" ? (
+              {displayedLanguage === "en" ? (
                 <span className="win11-check-badge">
                   <Check size={12} strokeWidth={2.5} />
                 </span>
@@ -277,7 +278,9 @@ export function SettingsPanel({
                 type="button"
                 className="win11-row-overlay"
                 onClick={() => onSelectLanguage("en")}
+                lang="en"
                 aria-label={t("settings.language.en")}
+                aria-pressed={displayedLanguage === "en"}
               />
             </SettingRow>
           </div>

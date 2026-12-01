@@ -189,35 +189,6 @@ fn bounded_rate(delta_bytes: u64, elapsed: std::time::Duration) -> u64 {
 }
 
 // ---------------------------------------------------------------------------
-// Autostart — delegated to tauri-plugin-autostart.
-// ---------------------------------------------------------------------------
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
-#[tauri::command]
-pub fn get_autostart_enabled(
-    autostart: tauri::State<'_, tauri_plugin_autostart::AutoLaunchManager>,
-) -> bool {
-    autostart.is_enabled().unwrap_or(false)
-}
-
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
-#[tauri::command]
-pub fn set_autostart_enabled(
-    autostart: tauri::State<'_, tauri_plugin_autostart::AutoLaunchManager>,
-    enabled: bool,
-) -> Result<(), String> {
-    if enabled {
-        autostart
-            .enable()
-            .map_err(|e| format!("enable autostart failed: {e}"))?;
-    } else {
-        autostart
-            .disable()
-            .map_err(|e| format!("disable autostart failed: {e}"))?;
-    }
-    Ok(())
-}
-
-// ---------------------------------------------------------------------------
 // Honest not-implemented stubs — real providers are pending (Stage 5+).
 // ---------------------------------------------------------------------------
 #[tauri::command]

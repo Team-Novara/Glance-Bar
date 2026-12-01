@@ -39,14 +39,24 @@ struct WorkAreaGeometry {
 #[tauri::command]
 pub fn set_status_window_floating(window: WebviewWindow, floating: bool) -> Result<(), String> {
     ActivePolicy::apply_tool_style(&window)?;
+    ActivePolicy::set_z_order(&window, floating)
+}
 
-    if floating {
-        ActivePolicy::set_z_order(&window, true)?;
-    } else {
-        ActivePolicy::set_z_order(&window, false)?;
-    }
-
-    Ok(())
+pub(crate) fn apply_overlay_preferences(
+    app: &tauri::AppHandle,
+    preferences: &crate::types::DesktopStatusPreferences,
+) -> Result<(), String> {
+    let window = app
+        .get_webview_window(crate::STATUS_WINDOW_LABEL)
+        .ok_or("status center window not found")?;
+    let foreground_fullscreen =
+        preferences.avoid_fullscreen && ActivePolicy::foreground_is_fullscreen();
+    let floating = crate::commands::system::compute_overlay_policy(
+        preferences.always_float,
+        preferences.avoid_fullscreen,
+        foreground_fullscreen,
+    );
+    set_status_window_floating(window, floating)
 }
 
 #[tauri::command]
@@ -451,6 +461,11 @@ pub fn set_status_center_preferences(
             .lock()
             .map_err(|_| "status center state lock poisoned".to_string())?;
 
+        if state.preferences.always_float != preferences.always_float
+            || state.preferences.avoid_fullscreen != preferences.avoid_fullscreen
+        {
+            apply_overlay_preferences(&app, &preferences)?;
+        }
         let language_changed = state.preferences.language != preferences.language;
         state.preferences = preferences.clone();
         if let Some(menu_items) = &state.menu_items {

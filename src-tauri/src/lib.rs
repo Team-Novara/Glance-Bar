@@ -6,6 +6,11 @@ mod tray;
 mod types;
 mod window;
 
+#[cfg(all(target_os = "macos", feature = "macos-window-check"))]
+#[doc(hidden)]
+#[path = "../examples/support/macos_window_check.rs"]
+pub mod macos_window_check;
+
 pub use crate::types::*;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -13,7 +18,7 @@ use std::sync::{Arc, Mutex};
 use tauri::menu::{CheckMenuItemBuilder, MenuBuilder};
 use tauri::{Emitter, Manager, WindowEvent};
 
-#[cfg(not(any(target_os = "android", target_os = "ios")))]
+#[cfg(not(any(target_os = "android", target_os = "ios", target_os = "linux")))]
 use tauri_plugin_autostart::MacosLauncher;
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 use tauri_plugin_global_shortcut::ShortcutState;
@@ -188,9 +193,9 @@ fn close_status_center_settings<R: tauri::Runtime>(
     Ok(())
 }
 
-fn handle_status_center_menu_event<R: tauri::Runtime>(
-    app: &tauri::AppHandle<R>,
-    state: &SharedDesktopProductState<R>,
+fn handle_status_center_menu_event(
+    app: &tauri::AppHandle,
+    state: &SharedDesktopProductState<tauri::Wry>,
     id: &str,
 ) {
     if id == MENU_OPEN_SETTINGS || id == crate::tray::TRAY_MENU_OPEN_SETTINGS {
@@ -220,31 +225,29 @@ fn handle_status_center_menu_event<R: tauri::Runtime>(
     match id {
         crate::tray::TRAY_MENU_SHOW_STATUS_CENTER => reveal_status_center_window(app),
         MENU_REFRESH_DATA => emit_status_center_action(app, "refresh-data", None),
-        MENU_ALWAYS_FLOAT => {
-            state.preferences.always_float = !state.preferences.always_float;
+        MENU_ALWAYS_FLOAT | MENU_AVOID_FULLSCREEN => {
+            let mut next = state.preferences.clone();
+            let (action, checked) = if id == MENU_ALWAYS_FLOAT {
+                next.always_float = !next.always_float;
+                ("toggle-always-float", next.always_float)
+            } else {
+                next.avoid_fullscreen = !next.avoid_fullscreen;
+                ("toggle-avoid-fullscreen", next.avoid_fullscreen)
+            };
+            if let Err(error) = crate::commands::window::apply_overlay_preferences(app, &next) {
+                log::warn!("Could not apply native overlay preference: {error}");
+                if let Some(menu_items) = &state.menu_items {
+                    crate::preferences::apply_preference_menu_state(menu_items, &state.preferences);
+                }
+                return;
+            }
+            state.preferences = next;
             preferences_changed = true;
             if let Some(menu_items) = &state.menu_items {
                 crate::preferences::apply_preference_menu_state(menu_items, &state.preferences);
             }
             emit_status_center_settings(app, &state.preferences);
-            emit_status_center_action(
-                app,
-                "toggle-always-float",
-                Some(state.preferences.always_float),
-            );
-        }
-        MENU_AVOID_FULLSCREEN => {
-            state.preferences.avoid_fullscreen = !state.preferences.avoid_fullscreen;
-            preferences_changed = true;
-            if let Some(menu_items) = &state.menu_items {
-                crate::preferences::apply_preference_menu_state(menu_items, &state.preferences);
-            }
-            emit_status_center_settings(app, &state.preferences);
-            emit_status_center_action(
-                app,
-                "toggle-avoid-fullscreen",
-                Some(state.preferences.avoid_fullscreen),
-            );
+            emit_status_center_action(app, action, Some(checked));
         }
         MENU_LOCK_POSITION => {
             state.preferences.lock_position = !state.preferences.lock_position;
@@ -307,14 +310,20 @@ fn toggle_status_center_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
 // ---------------------------------------------------------------------------
 // Application entry point.
 // ---------------------------------------------------------------------------
+fn app_context() -> tauri::Context<tauri::Wry> {
+    // The macOS macro embeds one Info.plist symbol per binary. Both entry
+    // points need a fresh Context but must share the same macro expansion.
+    tauri::generate_context!()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let context = tauri::generate_context!();
-    #[cfg(target_os = "macos")]
+    let context = app_context();
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     let context = {
         let mut context = context;
-        // The macOS login item passes this argument. Set visibility before the
-        // native window is created so login never flashes an empty WebView.
+        // Login registrations pass this flag. Set visibility before creating
+        // the native window so login never flashes an empty WebView.
         if std::env::args_os().skip(1).any(|arg| arg == "--minimized") {
             if let Some(window) = context
                 .config_mut()
@@ -364,7 +373,7 @@ pub fn run() {
                     .build(),
             )?;
 
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            #[cfg(not(any(target_os = "android", target_os = "ios", target_os = "linux")))]
             app.handle().plugin(tauri_plugin_autostart::init(
                 MacosLauncher::LaunchAgent,
                 Some(vec!["--minimized"]),
@@ -381,6 +390,11 @@ pub fn run() {
 
             if let Some(window) = app.get_webview_window(STATUS_WINDOW_LABEL) {
                 crate::commands::window::disable_dwm_window_shadow(&window, shadow_shutdown);
+                if let Err(error) =
+                    crate::commands::window::apply_overlay_preferences(app.handle(), &preferences)
+                {
+                    log::warn!("Could not restore native overlay preference: {error}");
+                }
                 let _ = crate::commands::window::restore_status_window_position_for_window(
                     &window,
                     preferences.window_position.as_ref(),
@@ -441,8 +455,8 @@ pub fn run() {
             commands::system::install_update,
             commands::system::dismiss_notification,
             commands::system::get_download_state,
-            commands::system::get_autostart_enabled,
-            commands::system::set_autostart_enabled
+            commands::autostart::get_autostart_enabled,
+            commands::autostart::set_autostart_enabled
         ])
         .build(context)
         .expect("error while building tauri application")
