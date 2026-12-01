@@ -20,13 +20,20 @@ permissions:
 
 jobs:
   browser-downloads:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 40
     env:
       GLANCE_CHROMIUM: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
       GLANCE_FIREFOX: /Applications/Firefox.app/Contents/MacOS/firefox
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 0040414a1a23f2d630971456f1bfb8ddae07a813
+      - name: Verify exact source and native architecture
+        run: |
+          test "$(git rev-parse HEAD)" = 0040414a1a23f2d630971456f1bfb8ddae07a813
+          test "$(uname -m)" = arm64
+          sw_vers
       - uses: actions/setup-node@v4
         with:
           node-version: 22
