@@ -124,7 +124,11 @@ try {
     .split("\n")
     .map((line) => JSON.parse(line))
     .find(
-      (result) => result.target?.name === "app_lib" && result.profile.test && result.executable,
+      (result) =>
+        result.reason === "compiler-artifact" &&
+        result.target?.name === "app_lib" &&
+        result.profile?.test &&
+        result.executable,
     );
   assert.ok(test, "Cargo did not emit the native test executable");
   const environment = {
