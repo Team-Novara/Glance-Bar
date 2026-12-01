@@ -138,7 +138,8 @@
       },
       "autostart": {
         "title": "登录时启动",
-        "description": "登录系统时自动打开 Glance Bar。"
+        "description": "登录系统时自动打开 Glance Bar。",
+        "writeFailed": "未能更改登录时启动设置，请重试。"
       }
     },
     "actions": {
