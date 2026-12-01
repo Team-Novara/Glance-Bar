@@ -875,9 +875,11 @@ describe("systemMonitorRuntime.test", () => {
       assert.equal(getDownloadMonitorSupport(), "available");
     });
 
-    it("returns unsupported on non-Windows even in a Tauri runtime", () => {
+    it("probes a native Linux build and leaves other platforms unsupported", () => {
       setTauriInvoke();
-      setNavigatorPlatform("Linux");
+      setNavigatorPlatform("Linux x86_64");
+      assert.equal(getDownloadMonitorSupport(), "preflight");
+      setNavigatorPlatform("MacIntel");
       assert.equal(getDownloadMonitorSupport(), "unsupported");
     });
 
