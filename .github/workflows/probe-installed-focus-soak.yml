@@ -1,0 +1,44 @@
+name: Verify installed Focus and resource sampling together
+
+on:
+  push:
+    branches: ["validation/installed-focus-short-soak"]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  soak:
+    runs-on: windows-2022
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 994f23ddc39deaf3f50462d5805dac83e32d385f
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46658775729
+          artifact-ids: 15492654951
+          merge-multiple: true
+          path: output/downloaded-candidate
+      - name: Exercise Focus and an abbreviated two-minute sampling run
+        shell: pwsh
+        run: |
+          ./scripts/windows-installer-smoke.ps1 -CandidateCommit 'f4a97300772e336dc0f92eacdfcbd1ca90839713' -InstallerName 'Glance Bar_1.0.0_x64-setup.exe' -InstallerSha256 '5045EBF4D3A41ABAD52A1E01AD301D7F68B20F19EABC2608D1048AE0ECB5A287' -SoakMinutes 2 -FocusValidation
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rc1-windows-focus-and-two-minute-soak-${{ github.run_attempt }}
+          path: |
+            output/windows-installer-smoke.txt
+            output/windows-focus-*.json
+            output/windows-soak-*
+            output/windows-browser-chrome.json
+          if-no-files-found: warn
