@@ -51,8 +51,8 @@ The bar shows an active focus/work session and offers a way to end it.
 
 | Aspect | Definition |
 |---|---|
-| **Source** | The system Focus Assist / focus session state (real provider) or a mock fallback. |
-| **Display** | A focus label, a session label (for example the profile name and duration), a detail line (for example time remaining), and a health badge. The Stop action appears only when the native observation explicitly reports that control is supported. |
+| **Source** | Windows Focus Assist, the observed quiet-mode setting in a Linux validation build, or a showcase fixture. |
+| **Display** | The native card shows focus status, the observed profile when present, and a health badge. A quiet-mode boolean supplies no duration or progress. The Stop action appears only when the native observation explicitly reports that control is supported. |
 | **Expiry** | The active focus state remains visible while a session is active. An active-to-inactive transition may show a neutral **"Focus session ended"** card for a bounded window, then the bar returns to the next useful state. |
 | **Actions** | Stop session only while the observation is active and controllable. No action is shown after completion or when the provider is observation-only. |
 | **Fallback** | When the focus provider is unavailable or unsupported, it reports that capability fact and does not invent an active session. If a supported Stop action fails, the bar shows a **"Couldn't stop focus session"** message while retaining the last good active state. |
@@ -119,7 +119,7 @@ Each MVP state must handle six scenarios. **Every scenario below is testable**: 
 | F3 | **Unavailable** | The focus provider cannot be reached or reports unsupported. | The capability is marked unavailable/unsupported and the bar does **not** invent a session or Stop action. |
 | F4 | **Completion** | The focus session changes from active to inactive. | A neutral **"Focus session ended"** card is shown for a bounded window without a Stop action, then the bar returns to the next useful state. |
 | F5 | **Failure** | The user presses stop and the session cannot be stopped. | The bar shows a **"Couldn't stop focus session"** message. The last good state remains visible. |
-| F6 | **Malformed** | The provider reports a session with a missing profile name or detail. | Missing profile falls back to a generic "Focus Assist enabled" label; the card stays readable. No raw error or blank label is shown. |
+| F6 | **Malformed** | The provider reports a session with a missing profile name or detail. | Missing profile falls back to a generic "Focus mode enabled" label; the card stays readable. No raw error or blank label is shown. |
 
 > Traceability for fallbacks: aggregation `src/state/desktopStatusAggregation.ts:124-147` (focus profile fallback to `focusAssistEnabled`).
 

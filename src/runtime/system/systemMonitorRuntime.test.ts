@@ -1041,18 +1041,10 @@ describe("systemMonitorRuntime.test", () => {
       assert.equal(getFocusAssistMonitorSupport(), "unsupported");
     });
 
-    it("returns available on Windows in a Tauri runtime", () => {
-      vi.stubGlobal("navigator", { platform: "Win32" });
+    it.each(["Win32", "Linux", "MacIntel"])("awaits native focus facts on %s", (platform) => {
+      vi.stubGlobal("navigator", { platform });
       vi.stubGlobal("__TAURI__", { core: { invoke: async () => undefined } });
-
-      assert.equal(getFocusAssistMonitorSupport(), "available");
-    });
-
-    it("probes native Linux and macOS builds without assuming directory access", () => {
-      vi.stubGlobal("navigator", { platform: "Linux" });
-      vi.stubGlobal("__TAURI__", { core: { invoke: async () => undefined } });
-
-      assert.equal(getFocusAssistMonitorSupport(), "unsupported");
+      assert.equal(getFocusAssistMonitorSupport(), "preflight");
     });
   });
 

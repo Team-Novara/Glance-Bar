@@ -172,3 +172,41 @@ it("keeps read-only media visible without transport buttons on the initial read 
   expect(container.querySelector(".product-status-icon-resident")).toBeInTheDocument();
   unmount();
 });
+
+it("displays native read-only focus, observed completion, and withdrawal without timer or actions", async () => {
+  vi.useFakeTimers();
+  vi.spyOn(monitor, "getFocusAssistMonitorSupport").mockReturnValue("preflight");
+  const active = {
+    active: true,
+    profile: "",
+    code: "available",
+    controllable: false,
+    checkedAt: Date.now(),
+  } as const;
+  vi.spyOn(monitor, "getFocusAssistState").mockResolvedValue(active);
+  const subscription = vi.spyOn(monitor, "onFocusAssistChanged").mockResolvedValue(() => {});
+  const { container, unmount } = render(<DesktopPage />);
+  const card = within(container.querySelector(".product-status-center")!);
+  await act(async () => {});
+  expect(card.getByText("Focus Mode")).toBeVisible();
+  expect(card.getByText("Focus mode enabled")).toBeVisible();
+  expect(card.queryByRole("button")).not.toBeInTheDocument();
+  expect(card.queryByRole("progressbar")).not.toBeInTheDocument();
+
+  const publish = (raw: unknown) => {
+    const state = monitor.parseFocusAssistState(raw);
+    if (state) subscription.mock.calls[0]![0](state);
+  };
+  act(() => publish({ ...active, active: false }));
+  expect(card.getAllByText("Focus session ended")[0]).toBeVisible();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(8_001);
+  });
+  expect(container.querySelector(".product-status-icon-resident")).toBeInTheDocument();
+
+  act(() => publish({ ...active, checkedAt: Date.now() }));
+  expect(card.getByText("Focus Mode")).toBeVisible();
+  act(() => publish({ ...active, active: false, code: "unsupported", checkedAt: Date.now() }));
+  expect(container.querySelector(".product-status-icon-resident")).toBeInTheDocument();
+  unmount();
+});

@@ -309,6 +309,25 @@ fn toggle_status_center_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
 // ---------------------------------------------------------------------------
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    #[cfg(target_os = "macos")]
+    let context = {
+        let mut context = context;
+        // The macOS login item passes this argument. Set visibility before the
+        // native window is created so login never flashes an empty WebView.
+        if std::env::args_os().skip(1).any(|arg| arg == "--minimized") {
+            if let Some(window) = context
+                .config_mut()
+                .app
+                .windows
+                .iter_mut()
+                .find(|window| window.label == STATUS_WINDOW_LABEL)
+            {
+                window.visible = false;
+            }
+        }
+        context
+    };
     let desktop_product_state: SharedDesktopProductState<tauri::Wry> =
         Arc::new(Mutex::new(DesktopProductState::default()));
     let setup_state = Arc::clone(&desktop_product_state);
@@ -425,6 +444,14 @@ pub fn run() {
             commands::system::get_autostart_enabled,
             commands::system::set_autostart_enabled
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(context)
+        .expect("error while building tauri application")
+        .run(|_app, _event| {
+            // Finder and the Dock send reopen to the existing process. The
+            // menu bar status item can count as a visible AppKit window.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                reveal_status_center_window(_app);
+            }
+        });
 }

@@ -91,20 +91,9 @@ export function onFocusAssistChanged(
   });
 }
 
-/**
- * Whether the real Focus Assist monitor can run in the current environment.
- * The native implementation is Windows-only and requires the Tauri bridge;
- * browser previews and non-Windows builds must advertise an unsupported
- * capability instead of implying that a live OS observation exists.
- */
-export function getFocusAssistMonitorSupport(): "available" | "unsupported" {
-  if (!getTauriInvoke()) {
-    return "unsupported";
-  }
-  if (typeof navigator !== "undefined" && /Win/.test(navigator.platform)) {
-    return "available";
-  }
-  return "unsupported";
+/** A native bridge can be probed. Only its observation can establish support. */
+export function getFocusAssistMonitorSupport(): "preflight" | "unsupported" {
+  return getTauriInvoke() ? "preflight" : "unsupported";
 }
 
 export function parseFocusAssistState(value: unknown): FocusAssistState | undefined {
