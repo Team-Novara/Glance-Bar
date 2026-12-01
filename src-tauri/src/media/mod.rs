@@ -25,27 +25,23 @@ pub mod macos;
 pub mod windows;
 
 use crate::types::*;
-// Everything below the trait serves the Windows media event thread (see
-// `start_mta_media_thread`), so the imports and cadence constants are gated
-// to Windows alongside their only consumer. Non-Windows builds compile the
-// trait and the per-platform providers only.
 #[cfg(windows)]
 use std::sync::atomic::AtomicBool;
 #[cfg(windows)]
 use std::sync::Arc;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 use std::time::Duration;
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub(super) const MEDIA_SESSION_EVENT: &str = "status-center://media-session-changed";
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub(super) const MEDIA_REFRESH_INTERVAL: Duration = Duration::from_secs(20);
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub(super) const MEDIA_POLL_INTERVAL: Duration = Duration::from_secs(1);
 
 /// Platform media provider trait. Each OS back-end implements this to expose
 /// the current media session status. The Windows impl caches the WinRT
-/// `SessionManager` across calls; non-Windows impls return `unsupported`.
+/// `SessionManager` across calls. Linux caches its session-bus connection.
 pub trait PlatformMediaProvider {
     /// Opaque per-platform cache (WinRT `SessionManager` on Windows, () elsewhere).
     type Cache;
