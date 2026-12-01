@@ -34,17 +34,36 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Install the same base GTK and X11 stack used by the package job
-        timeout-minutes: 15
+      - name: Install runtime and observation dependencies for the prebuilt package
+        timeout-minutes: 20
         run: |
-          sudo apt-get -o Acquire::Retries=2 update
-          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 install -y \
-            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
+          set -euo pipefail
+          packages=(libwebkit2gtk-4.1-0 libayatana-appindicator3-1
             bubblewrap dbus-x11 openbox xdotool xvfb xauth
-      - name: Install media and accessibility tools
-        run: bash scripts/install-ubuntu-media-tools.sh at-spi2-core gir1.2-atspi-2.0 python3-gi gsettings-desktop-schemas
-      - name: Install preview observation tools
-        run: sudo apt-get -o Acquire::Retries=2 install -y wmctrl x11-utils gir1.2-gtk-3.0 dconf-gsettings-backend
+            at-spi2-core gir1.2-atspi-2.0 python3-gi gsettings-desktop-schemas
+            wmctrl x11-utils gir1.2-gtk-3.0 dconf-gsettings-backend
+            ffmpeg vlc-bin vlc-plugin-base playerctl)
+          sources="$RUNNER_TEMP/replay-ubuntu.sources"
+          parts="$RUNNER_TEMP/replay-apt-source-parts"
+          lists="$RUNNER_TEMP/replay-apt-lists"
+          mkdir -p "$parts" "$lists"
+          cat > "$sources" <<'SOURCES'
+          Types: deb
+          URIs: https://azure.archive.ubuntu.com/ubuntu/
+          Suites: noble noble-updates noble-security
+          Components: main restricted universe multiverse
+          Architectures: amd64
+          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+          SOURCES
+          mirror=(-o "Dir::Etc::sourcelist=$sources" -o "Dir::Etc::sourceparts=$parts" -o "Dir::State::lists=$lists")
+          options=(-y --no-install-recommends -o Acquire::Retries=1 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15)
+          if ! sudo timeout 90s apt-get "${mirror[@]}" "${options[@]}" -o APT::Update::Error-Mode=any update ||
+             ! sudo timeout 480s apt-get "${mirror[@]}" "${options[@]}" --download-only install "${packages[@]}"; then
+            mirror=()
+            sudo timeout 90s apt-get "${options[@]}" update
+            sudo timeout 360s apt-get "${options[@]}" --download-only install "${packages[@]}"
+          fi
+          sudo apt-get "${mirror[@]}" "${options[@]}" --no-download install "${packages[@]}"
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: Install the original package, observe all four capabilities and purge
