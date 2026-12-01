@@ -219,6 +219,36 @@ mod tests {
         );
     }
 
+    // The repo browser harness drives the real native reader from a private
+    // XDG_CONFIG_HOME. Only the public observation is sent back to the harness.
+    #[cfg(all(target_os = "linux", feature = "linux-downloads-validation"))]
+    #[test]
+    #[ignore = "run node scripts/test-linux-downloads.mjs with Chromium"]
+    fn browser_observations() {
+        use std::io::BufRead;
+        let config =
+            std::env::var_os("GLANCE_DOWNLOAD_TEST_CONFIG").expect("use the Chromium harness");
+        assert_eq!(Some(config), std::env::var_os("XDG_CONFIG_HOME"));
+        let mut previous = 0;
+        println!("DOWNLOAD_TEST_READY");
+        for line in std::io::stdin().lock().lines() {
+            let result = match line.unwrap().as_str() {
+                "snapshot" => download_snapshot(),
+                "next" => {
+                    let event = observation(previous, read());
+                    previous = event.active_downloads;
+                    event
+                }
+                "quit" => break,
+                _ => panic!("unexpected harness request"),
+            };
+            println!(
+                "DOWNLOAD_OBSERVATION {}",
+                serde_json::to_string(&result).unwrap()
+            );
+        }
+    }
+
     #[cfg(all(target_os = "linux", not(feature = "linux-downloads-validation")))]
     #[test]
     fn standard_linux_build_returns_unsupported() {
