@@ -19,15 +19,15 @@ Traceability notes point to the current implementation so product intent can be 
 
 ### 1.1 Media
 
-The bar tells the user what is playing and offers playback control.
+The bar shows the observed media session and offers playback controls when the source supports them.
 
 | Aspect | Definition |
 |---|---|
 | **Source** | A media session reported by the system (real provider) or, when no system session is present, the mock music provider. The real provider takes priority over the mock. |
-| **Display** | Track title, artist, a progress bar, and an elapsed/total time label when the player exposes a timeline. A small health badge indicates whether the data is live from the system, from the app, or unavailable. Controls for previous, play/pause, and next sit above the progress bar. |
+| **Display** | Track title, artist, a progress bar, and an elapsed/total time label when the player exposes a timeline. A small health badge indicates whether the data is live from the system, from the app, or unavailable. A read-only session keeps its playback details and timeline visible. |
 | **Expiry** | The media state is shown while a session is active. When nothing is playing (or the session is paused/stopped), media is no longer an active state and the bar moves on. |
-| **Actions** | Previous track, play/pause, next track. |
-| **Fallback** | When a player is detected but reports it cannot be controlled or has no usable data, the bar shows a **"No player detection"** state and disables the playback controls rather than showing misleading live info. When no player is present at all, media simply is not an active state and the bar falls back to the next useful state. |
+| **Actions** | A controllable session shows previous track, play/pause and next track. A native observation with `controllable: false` hides all three buttons. Windows payloads from versions before this field retain their transport controls. |
+| **Fallback** | If a detected player has no usable playback data, the bar shows **"No player detection"**. When no player is present at all, media simply is not an active state and the bar falls back to the next useful state. |
 
 > Traceability: aggregation `src/state/desktopStatusAggregation.ts:255-262` (real media takes priority over mock music); template `src/features/desktop/templates/MediaStatusTemplate.tsx:41-119` (unavailable badge + disabled controls); health indicator `GuestSourceHealthIndicator.tsx`.
 
@@ -90,7 +90,7 @@ Each MVP state must handle six scenarios. **Every scenario below is testable**: 
 
 | # | Scenario | Given | Expected bar behavior |
 |---|---|---|---|
-| M1 | **Normal** | A media session is playing and the provider reports healthy live data. | Shows title, artist, progress bar, and time label (when available). Play/pause reflects the current state. Health badge reads **Native**. If no higher-priority state is active, media alternates with the resident card (media 15s, resident 8s). |
+| M1 | **Normal** | A media session is playing and the provider reports healthy live data. | Shows title, artist, progress bar, and time label (when available). On a controllable session, play/pause reflects the current state. Health badge reads **Native**. If no higher-priority state is active, media alternates with the resident card (media 15s, resident 8s). |
 | M2 | **Empty** | Nothing is playing; no mock music is active. | Media is not an active state. The bar does **not** show a media card; it falls back to the next active state, or to resident. |
 | M3 | **Unavailable** | A player is detected but reports it is unavailable or unsupported (no usable session data). | Shows the **"No player detection"** state. Playback controls are **disabled**. The bar must **not** present invented track info as if it were live. |
 | M4 | **Completion** | Playback stops (track ends or player closes). | Media is no longer active. The bar returns to the next useful state (typically resident). No stale "now playing" card remains. |

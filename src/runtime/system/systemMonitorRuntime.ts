@@ -5,6 +5,7 @@ import type {
   DownloadObservation,
   FocusAssistCode,
   MediaSessionCode,
+  MediaSessionObservation,
 } from "@/entities";
 import { isOptionalNonNegativeNumber, parseClipboardNotice } from "@/shared/lib/runtimeGuards";
 
@@ -36,17 +37,7 @@ export type NotificationSummary = {
 
 export type ClipboardChangedPayload = ClipboardPayload;
 
-export type MediaSessionChangedPayload = {
-  available: boolean;
-  playbackStatus: "playing" | "paused" | "unavailable" | "unsupported";
-  progress: number;
-  positionMs?: number;
-  durationMs?: number;
-  title?: string;
-  artist?: string;
-  code: MediaSessionCode;
-  checkedAt: number;
-};
+export type MediaSessionChangedPayload = MediaSessionObservation;
 
 export type DownloadChangedPayload = DownloadObservation;
 
@@ -198,6 +189,7 @@ export function parseMediaSessionChangedPayload(
 
   if (
     typeof record.available !== "boolean" ||
+    (record.controllable !== undefined && typeof record.controllable !== "boolean") ||
     (playbackStatus !== "playing" &&
       playbackStatus !== "paused" &&
       playbackStatus !== "unavailable" &&
@@ -207,6 +199,7 @@ export function parseMediaSessionChangedPayload(
     progress < 0 ||
     progress > 100 ||
     !isMediaSessionCode(code) ||
+    (code === "unsupported" && record.available) ||
     typeof checkedAt !== "number" ||
     !Number.isSafeInteger(checkedAt) ||
     checkedAt < 0 ||
@@ -228,6 +221,7 @@ export function parseMediaSessionChangedPayload(
 
   return {
     available: record.available,
+    ...(record.controllable !== undefined && { controllable: record.controllable }),
     playbackStatus,
     progress: Math.round(progress),
     positionMs,

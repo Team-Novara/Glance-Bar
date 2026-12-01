@@ -68,6 +68,7 @@ const MACOS_MEDIA_VALIDATED: bool = false;
 fn unsupported_status(checked_at: u64) -> MediaSessionStatus {
     MediaSessionStatus {
         available: false,
+        controllable: false,
         playback_status: "unsupported",
         progress: 0,
         position_ms: None,
@@ -246,6 +247,7 @@ mod mapping {
     ) -> MediaSessionStatus {
         MediaSessionStatus {
             available: false,
+            controllable: false,
             playback_status,
             progress: 0,
             position_ms: None,
@@ -266,6 +268,7 @@ mod mapping {
         let duration_ms = seconds_to_ms(raw.duration_s);
         MediaSessionStatus {
             available: true,
+            controllable: false,
             playback_status: playback_label(raw.state),
             progress: compute_progress(position_ms, duration_ms),
             position_ms,
@@ -389,6 +392,10 @@ mod now_playing {
 // (the gate-off contract returns before the platform branch), so these run on
 // every platform this module compiles for, including the Linux CI.
 // ---------------------------------------------------------------------------
+#[cfg(all(test, target_os = "macos"))]
+#[path = "macos_observation_probe.rs"]
+mod observation_probe;
+
 #[cfg(test)]
 mod tests {
     use super::mapping::{

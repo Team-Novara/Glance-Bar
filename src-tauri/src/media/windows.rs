@@ -39,6 +39,7 @@ fn read_media_session_status_at_cached(
         *cache = None;
         return MediaSessionStatus {
             available: false,
+            controllable: false,
             playback_status: "unavailable",
             progress: 0,
             position_ms: None,
@@ -56,6 +57,7 @@ fn read_media_session_status_at_cached(
             *cache = None;
             return MediaSessionStatus {
                 available: false,
+                controllable: false,
                 playback_status: "unavailable",
                 progress: 0,
                 position_ms: None,
@@ -73,6 +75,7 @@ fn read_media_session_status_at_cached(
         Err(_) => {
             return MediaSessionStatus {
                 available: true,
+                controllable: false,
                 playback_status: "unavailable",
                 progress: 0,
                 position_ms: None,
@@ -90,6 +93,7 @@ fn read_media_session_status_at_cached(
         Err(_) => {
             return MediaSessionStatus {
                 available: true,
+                controllable: false,
                 playback_status: "unavailable",
                 progress: 0,
                 position_ms: None,
@@ -107,6 +111,7 @@ fn read_media_session_status_at_cached(
         Err(_) => {
             return MediaSessionStatus {
                 available: true,
+                controllable: true,
                 playback_status: playback_status_label(playback_status),
                 progress: 0,
                 position_ms: None,
@@ -148,6 +153,7 @@ fn read_media_session_status_at_cached(
 
     MediaSessionStatus {
         available: true,
+        controllable: true,
         playback_status: label,
         progress,
         position_ms,
