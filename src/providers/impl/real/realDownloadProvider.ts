@@ -76,7 +76,6 @@ function downloadPayloadToEvent(payload: DownloadChangedPayload): HubEvent | und
 export function createRealDownloadProvider(): HubProvider {
   let unlisten: (() => void) | undefined;
   let listenerGeneration = 0;
-  let lastPublishedObservation: { checkedAt: number; source: "initial" | "event" } | undefined;
 
   const metadata: HubProviderMetadata = {
     id: PROVIDER_ID,
@@ -108,22 +107,27 @@ export function createRealDownloadProvider(): HubProvider {
       }
 
       const generation = ++listenerGeneration;
-      lastPublishedObservation = undefined;
+      let lastCheckedAt: number | undefined;
+      let listenerFailed = false;
 
       const publishObservation = (payload: DownloadChangedPayload, source: "initial" | "event") => {
         if (generation !== listenerGeneration) {
           return;
         }
-        const previous = lastPublishedObservation;
         if (
-          previous &&
+          lastCheckedAt !== undefined &&
           (source === "initial"
-            ? payload.checkedAt <= previous.checkedAt
-            : payload.checkedAt < previous.checkedAt)
+            ? payload.checkedAt <= lastCheckedAt
+            : payload.checkedAt < lastCheckedAt)
         ) {
           return;
         }
-        lastPublishedObservation = { checkedAt: payload.checkedAt, source };
+        lastCheckedAt = payload.checkedAt;
+        if (payload.code === "permission-denied" || payload.code === "error") {
+          handle.markDegraded();
+        } else if (!listenerFailed) {
+          handle.markHealthy();
+        }
         if (support === "preflight") {
           if (payload.code === "available") capability.support = "available";
           else if (payload.code === "unsupported") capability.support = "unsupported";
@@ -144,13 +148,15 @@ export function createRealDownloadProvider(): HubProvider {
             return;
           }
           unlisten = off;
-          handle.markHealthy();
         } catch {
           if (generation !== listenerGeneration) return;
+          listenerFailed = true;
           handle.markDegraded();
         }
         const snapshot = await loadDownloadState();
+        if (generation !== listenerGeneration) return;
         if (snapshot) publishObservation(snapshot, "initial");
+        else if (lastCheckedAt === undefined) handle.markDegraded();
       }
 
       void subscribeAndRead();

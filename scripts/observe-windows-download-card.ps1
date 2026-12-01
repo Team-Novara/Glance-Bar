@@ -1,7 +1,8 @@
 ﻿# Read only the UIA subtree rooted at the already verified installed product's HWND.
 param(
     [Parameter(Mandatory)][int]$ProductId,
-    [Parameter(Mandatory)][ValidateSet('resident','active','initial-active','ended')][string]$Expected
+    [Parameter(Mandatory)][ValidateSet('resident','active','initial-active','single-active','ended')][string]$Expected,
+    [switch]$RejectCompletion
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
@@ -30,13 +31,18 @@ do {
                 notFound = ($text -match 'Page not found|页面不存在|未找到页面')
                 two = $names -contains '2 downloads'
                 ended = $names -contains 'Download ended'
+                completed = ($names -contains 'Download complete' -or $names -contains 'Saved to Downloads')
                 indeterminate = ($names -contains 'Download progress unavailable' -or $names -contains '下载进度不可用')
                 # Window chrome may expose unrelated buttons. Match only transport actions.
                 controls = @($names | Where-Object { $_ -in @('Pause download','Resume download','Cancel download','暂停下载','恢复下载','继续下载','取消下载') }).Count
             }
             $line = $state | ConvertTo-Json -Compress
             if ($line -ne $previous) { Write-Host "$Expected observation $line"; $previous = $line }
-            if ($Expected -eq 'resident' -and $state.resident -and !$state.two -and !$state.ended) { exit 0 }
+            if ($RejectCompletion -and ($state.completed -or $state.controls)) {
+                throw 'The installed product claimed completion or exposed download controls during the cancellation scenario.'
+            }
+            if ($Expected -eq 'single-active' -and $state.single -and !$state.two -and $state.indeterminate -and !$state.controls) { exit 0 }
+            if ($Expected -eq 'resident' -and $state.resident -and !$state.single -and !$state.two -and !$state.ended) { exit 0 }
             if ($Expected -eq 'initial-active' -and ($state.resident -or $state.single -or $state.ended -or $state.notFound)) {
                 throw 'The first observed card did not show the two held transfers.'
             }

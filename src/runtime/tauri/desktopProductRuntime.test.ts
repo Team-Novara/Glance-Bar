@@ -161,6 +161,15 @@ describe("desktopProductRuntime.test", () => {
     assert.notEqual(parsed?.preferences.windowPosition, input.preferences.windowPosition);
   });
 
+  it("reads the live window policy independently of the saved preferences", () => {
+    const preferences = { alwaysFloat: true, avoidFullscreen: true, lockPosition: false };
+    const windowPolicy = { alwaysFloat: true, avoidFullscreen: false };
+    assert.deepEqual(parseStatusCenterSettingsPayload({ preferences, windowPolicy }), {
+      preferences,
+      windowPolicy,
+    });
+  });
+
   it("accepts the persisted language preference for both supported languages", () => {
     for (const language of ["en", "zh-CN"] as const) {
       assert.deepEqual(

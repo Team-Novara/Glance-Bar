@@ -56,18 +56,24 @@ pub async fn get_system_performance(
 
 #[tauri::command]
 pub fn get_overlay_policy(
+    window: tauri::WebviewWindow,
     state: State<'_, SharedDesktopProductState<tauri::Wry>>,
 ) -> OverlayPolicy {
-    let foreground_fullscreen = crate::commands::window::foreground_window_is_fullscreen();
-    let (always_float, avoid_fullscreen) = state
+    let fallback = !cfg!(target_os = "linux");
+    let (always_float, avoid_fullscreen, can_detect_fullscreen) = state
         .lock()
-        .map(|state| {
-            (
-                state.preferences.always_float,
-                state.preferences.avoid_fullscreen,
-            )
+        .ok()
+        .and_then(|state| {
+            let support = state.menu_items.as_ref()?.window_policy;
+            Some((
+                support.always_float && state.preferences.always_float,
+                support.avoid_fullscreen && state.preferences.avoid_fullscreen,
+                support.avoid_fullscreen,
+            ))
         })
-        .unwrap_or((true, true));
+        .unwrap_or((fallback, fallback, fallback));
+    let foreground_fullscreen =
+        can_detect_fullscreen && crate::commands::window::foreground_window_is_fullscreen(&window);
     let should_float =
         compute_overlay_policy(always_float, avoid_fullscreen, foreground_fullscreen);
 

@@ -4,6 +4,7 @@ import type { DesktopStatusPreferences } from "@/entities";
 import {
   listenStatusCenterSettings,
   parseStatusCenterSettingsPayload,
+  type WindowPolicySupport,
 } from "@/runtime/tauri/desktopProductRuntime";
 import { getTauriInvoke } from "@/runtime/tauri/tauriRuntime";
 
@@ -17,12 +18,14 @@ const DEFAULT_PREFERENCES: DesktopStatusPreferences = {
 };
 
 export type UsePreferencesResult = {
+  windowPolicy?: WindowPolicySupport;
   preferences: DesktopStatusPreferences;
   updatePreferences: (patch: Partial<DesktopStatusPreferences>) => Promise<void>;
 };
 
 export function usePreferences(): UsePreferencesResult {
   const [preferences, setPreferences] = useState<DesktopStatusPreferences>(DEFAULT_PREFERENCES);
+  const [windowPolicy, setWindowPolicy] = useState<WindowPolicySupport>();
   const preferencesRef = useRef(DEFAULT_PREFERENCES);
   const mutationVersionRef = useRef(0);
 
@@ -76,6 +79,9 @@ export function usePreferences(): UsePreferencesResult {
         const settingsResult = parseStatusCenterSettingsPayload(
           await invoke(STATUS_CENTER_SETTINGS_COMMAND),
         );
+        if (!disposed && settingsResult?.windowPolicy) {
+          setWindowPolicy(settingsResult.windowPolicy);
+        }
         // A user can change a preference before the initial native read
         // resolves. Keep that local mutation instead of rolling it back to
         // an older persisted snapshot.
@@ -94,5 +100,5 @@ export function usePreferences(): UsePreferencesResult {
     };
   }, []);
 
-  return { preferences, updatePreferences };
+  return { preferences, updatePreferences, windowPolicy };
 }
