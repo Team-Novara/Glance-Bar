@@ -60,6 +60,8 @@ Run the macOS browser download workflow on its disposable account. It selects th
 
 The feature `macos-downloads-validation` enables read-only counting of regular Chrome `.crdownload` and Firefox `.part` files. A separate unit test removes and restores POSIX read permission on a test-owned directory. The same public diagnostic code covers access denied and operation not permitted. An actual macOS privacy prompt, denial and later re-grant require operator verification on a packaged app.
 
+On Intel macOS 15.7.9, Google Chrome 151.0.7922.174 produced two `.crdownload` files and Firefox 154.0 produced two `.part` files. Both native snapshots reported two concurrent transfers, then one, an unknown end and idle. A later completed fixture also reported an unknown end. The same run passed the default-off check and the directory mode-bit denial and recovery test. [Native browser run](https://github.com/Team-Novara/Glance-Bar/actions/runs/46701998567/job/142837774642)
+
 A developer using a disposable Mac account can set `GLANCE_DISPOSABLE_MAC_ACCOUNT=1`, `GLANCE_CHROMIUM` and `GLANCE_FIREFOX` to the installed browser executables and run the following commands after `npm ci`.
 
 ```sh
