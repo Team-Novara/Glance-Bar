@@ -116,14 +116,14 @@ jobs:
         run: cargo check --manifest-path src-tauri/Cargo.toml
       - name: Cargo clippy
         run: cargo clippy --manifest-path src-tauri/Cargo.toml -- -W clippy::all -W clippy::pedantic --allow clippy::module_name_repetitions
-      - name: Cargo fmt check
-        run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
-      - name: Cargo test
-        run: cargo test --manifest-path src-tauri/Cargo.toml
       - name: Verify the redirected Windows Downloads known folder
         if: matrix.os == 'windows-latest'
         shell: pwsh
         run: ./scripts/test-windows-redirected-downloads.ps1
+      - name: Cargo fmt check
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+      - name: Cargo test
+        run: cargo test --manifest-path src-tauri/Cargo.toml
       - name: Read Linux quiet mode in a private dconf session
         if: matrix.os == 'ubuntu-latest'
         run: scripts/test-linux-focus.sh
