@@ -303,54 +303,40 @@ describe("aggregateDesktopStatusInput", () => {
     expect(result.states?.media?.sourceHealth?.safeToDisplay).toBe(false);
   });
 
-  // ── Clipboard preview branches ──────────────────────────────────────
-
-  it("truncates long clipboard text and falls back to the notification center detail", () => {
-    const longText = "a".repeat(120);
+  it("keeps a higher-priority notification available during a copy notice", () => {
     const result = aggregateDesktopStatusInput({
       events: [
         {
-          id: "real-clipboard",
+          id: "copy",
           type: "clipboard",
           source: "clipboard",
-          origin: "system",
           createdAt: now,
-          payload: {
-            text: longText,
-            sourceApp: "",
-            copiedAt: now,
-          },
+          payload: { copiedAt: now },
+        },
+        {
+          id: "notification",
+          type: "notification",
+          source: "notification",
+          createdAt: now,
+          payload: { app: "Calendar", sender: "Calendar", message: "Meeting starts now" },
         },
       ],
       now,
     });
-
-    expect(result.activeKinds).toContain("clipboard");
-    expect(result.states?.clipboard?.copiedText).toBe(`${"a".repeat(80)}…`);
-    expect(result.states?.clipboard?.detail).toBe("Notification Center");
+    expect(result.states?.notification?.message).toBe("Meeting starts now");
+    expect(result.activeKinds).toEqual(expect.arrayContaining(["clipboard", "notification"]));
   });
 
-  it("keeps short clipboard text untruncated with the source app as detail", () => {
+  it("derives only the timestamp-based clipboard notice from a legacy event", () => {
+    const payload = { text: "private text", sourceApp: "Terminal", copiedAt: now };
     const result = aggregateDesktopStatusInput({
-      events: [
-        {
-          id: "real-clipboard-short",
-          type: "clipboard",
-          source: "clipboard",
-          origin: "system",
-          createdAt: now,
-          payload: {
-            text: "npm run test",
-            sourceApp: "Terminal",
-            copiedAt: now,
-          },
-        },
-      ],
+      events: [{ id: "clip", type: "clipboard", source: "clipboard", createdAt: now, payload }],
       now,
     });
-
-    expect(result.states?.clipboard?.copiedText).toBe("npm run test");
-    expect(result.states?.clipboard?.detail).toBe("Terminal");
+    expect(result.activeKinds).toContain("clipboard");
+    expect(result.states?.clipboard?.title).toBe("Copied");
+    expect(result.states?.clipboard?.sourceHealth?.lastCheckedAt).toBe(now);
+    expect(JSON.stringify(result)).not.toMatch(/private text|Terminal/);
   });
 
   // ── Resident quality passthrough branches ───────────────────────────

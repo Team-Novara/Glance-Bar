@@ -375,8 +375,6 @@ pub fn run() {
             commands::window::show_status_center_window,
             commands::window::open_status_center_settings,
             commands::window::quit_status_center,
-            commands::clipboard::open_url_in_browser,
-            commands::clipboard::get_clipboard_content,
             commands::clipboard::set_clipboard_content,
             commands::media::media_control,
             commands::focus::get_focus_assist_state,

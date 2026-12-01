@@ -111,15 +111,11 @@ function snapshotRealMediaState(
 }
 
 function snapshotRealClipboardState(payload: ClipboardPayload): DesktopClipboardState {
-  const preview = payload.text.length > 80 ? payload.text.slice(0, 80) + "\u2026" : payload.text;
-
   return {
     kind: "clipboard",
     title: i18n.t("aggregation.clipboardUpdated"),
-    subtitle: i18n.t("aggregation.recentMessage"),
+    subtitle: "",
     source: "system",
-    copiedText: preview,
-    detail: payload.sourceApp || i18n.t("aggregation.notificationCenter"),
     accent: "blue",
     sourceHealth: {
       kind: "clipboard",
@@ -334,7 +330,7 @@ function snapshotDeveloperEvent(event: HubEvent): DesktopDeveloperState {
 
 function snapshotNotificationEvent(
   event: HubEvent,
-): DesktopClipboardState | DesktopFocusState | DesktopNotificationState | undefined {
+): DesktopFocusState | DesktopNotificationState | undefined {
   if (event.source === "notification") {
     const payload = event.payload && "message" in event.payload ? event.payload : undefined;
 
@@ -426,21 +422,15 @@ function deriveStateOverrides(hubState: HubStoreState): Partial<DesktopStatusSta
     overrides.focus = snapshotRealFocusState(hubState.focus);
   }
 
-  // --- Notification (mock provider fallback) ---
-  // Notification events (mock or real provider) map to the dedicated
-  // "notification" kind. If a real clipboard event is also present, that
-  // wins because it represents a more actionable user action (text on the
-  // clipboard is directly usable).
-  if (!overrides.clipboard && !overrides.notification) {
-    const latestNotification = hubState.events.find(
-      (event) => event.type === "notification" && event.source === "notification",
-    );
-    const notificationState = latestNotification
-      ? snapshotNotificationEvent(latestNotification)
-      : undefined;
-    if (notificationState?.kind === "notification") {
-      overrides.notification = notificationState;
-    }
+  // A simultaneous copy must leave the higher-priority notification available.
+  const latestNotification = hubState.events.find(
+    (event) => event.type === "notification" && event.source === "notification",
+  );
+  const notificationState = latestNotification
+    ? snapshotNotificationEvent(latestNotification)
+    : undefined;
+  if (notificationState?.kind === "notification") {
+    overrides.notification = notificationState;
   }
 
   if (!overrides.focus) {
@@ -493,7 +483,7 @@ function deriveActiveKinds(hubState: HubStoreState, events: HubEvent[]): Desktop
     activeKinds.push("developer");
   }
 
-  // Clipboard (real provider or mock notification)
+  // Clipboard (real provider)
   if (hubState.clipboard) {
     activeKinds.push("clipboard");
   }

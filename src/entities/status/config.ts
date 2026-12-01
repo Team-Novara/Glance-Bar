@@ -142,10 +142,8 @@ export function createDesktopStatusStateTemplates(
     clipboard: {
       kind: "clipboard",
       title: t("states.clipboard.title"),
-      subtitle: t("states.clipboard.subtitle"),
+      subtitle: "",
       source: "mock",
-      copiedText: t("states.clipboard.copiedText"),
-      detail: t("states.clipboard.detail"),
       accent: "blue",
     },
     focus: {

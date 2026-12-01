@@ -255,36 +255,15 @@ describe("schedulerService", () => {
     );
   });
 
-  it("clipboard 5s display window: clipboard kind drops from effective active after 5s", () => {
-    service.updateKinds(["clipboard", "resident"], [...ALL_KINDS]);
-    // At t=0, clipboard just started (clipboardStartedAt = now).
-    // activeAvailableKinds = [clipboard, resident].
-    // No preferred, no alternation (clipboard is not part of the media/resident pair).
-    // previousStillStable? current is "resident" (default). resident is in active.
-    // isWithinWindow(state.changedAt=now, now, 6_000)? Difference is 0, so yes — but
-    // canPreemptPrevious? focus/update/notification not in active. So previous holds.
-    // So we get `resident`, not `clipboard`!
-    //
-    // Let me re-derive. With clipboard just added at t=0:
-    //   - clipboardStartedAt = 1_000_000
-    //   - effectiveActiveKinds = [clipboard, resident] (clipboard not expired)
-    //   - preferredStillPinned: no preferred, skip
-    //   - alternation: shouldConsider? media+resident both available and active.
-    //     BUT any kind with priority < media? clipboard has priority 5 > media's 4.
-    //     So the alternation branch IS considered. hasEverShownMedia=false → force media.
-    //   - kind = media. changed=true. notifies.
-    //
-    // Wait, the alternation considers resident+media as both available+active. clipboard
-    // is also active. The "no higher priority than media" check: clipboard (5) > media (4),
-    // so clipboard is NOT lower priority. focus/update/notification are not active.
-    // So the alternation fires, hasEverShownMedia=false, kind=media.
-    //
-    // So at t=0, snapshot = media. Let me adjust the test.
-    assert.equal(
-      service.getSnapshot().kind,
-      "media",
-      "alternation wins when both media+resident available and active",
-    );
+  it("honors clipboard activity until the event bus removes its latest notice", () => {
+    service.updateKinds(["clipboard"], ["clipboard", "resident"]);
+    assert.equal(service.getSnapshot().kind, "clipboard");
+    now += 7_000;
+    vi.setSystemTime(now);
+    service.updateKinds(["clipboard"], ["clipboard", "resident"]);
+    assert.equal(service.getSnapshot().kind, "clipboard");
+    service.updateKinds([], ["clipboard", "resident"]);
+    assert.equal(service.getSnapshot().kind, "resident");
   });
 
   it("Rule 2: a download surfaces over media via updateKinds, then returns to media when removed", () => {

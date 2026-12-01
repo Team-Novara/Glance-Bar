@@ -33,7 +33,7 @@
     },
     "clipboard": {
       "label": "Clipboard",
-      "description": "Shows recently copied content and source.",
+      "description": "Shows a brief notice when text is copied.",
       "eyebrow": "Clipboard"
     },
     "focus": {
@@ -83,10 +83,7 @@
       "detail": "KB5039302"
     },
     "clipboard": {
-      "title": "Copied Content",
-      "subtitle": "Clipboard Update",
-      "detail": "From browser",
-      "copiedText": "https://github.com/jay77721/Cober-Windows-Bar"
+      "title": "No recent copy"
     },
     "focus": {
       "title": "Focus Mode",
@@ -223,10 +220,6 @@
       "badge": "No player detected"
     },
     "controlFailed": "Couldn't control playback"
-  },
-  "clipboard": {
-    "openInBrowser": "Open in browser",
-    "openFailed": "Couldn't open in browser"
   },
   "notFound": {
     "title": "Cober page not found",

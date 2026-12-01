@@ -880,17 +880,6 @@ button {
     }
   }
 
-  .product-status-clipboard-text {
-    color: #0f172a;
-    font-size: 11px;
-    font-weight: 640;
-    line-height: 1.2;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    min-width: 0;
-  }
-
   /* ---- Win11 Settings Panel (matches SettingsPanel.tsx) ---- */
 
   @keyframes win11-panel-enter {

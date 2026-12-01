@@ -101,8 +101,6 @@ export type DesktopUpdateState = DesktopStatusBaseState & {
 
 export type DesktopClipboardState = DesktopStatusBaseState & {
   kind: "clipboard";
-  copiedText: string;
-  detail: string;
   accent: DesktopStatusAccentTone;
 };
 
