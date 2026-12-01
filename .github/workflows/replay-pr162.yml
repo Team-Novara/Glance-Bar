@@ -26,7 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: de47f15ab34a51171eb11be5767fe880fe165789
+          ref: 9bdb70f19e838dc7fdc22b91007601eba68f8ec3
       - name: Type-check the macOS launch observer
         if: runner.os == 'macOS'
         run: xcrun swiftc -typecheck scripts/observe-installed-macos-app.swift
@@ -88,12 +88,12 @@ jobs:
           cd output/package
           shasum -a 256 "$filename" > SHA256SUMS
           echo "$filename" > filename.txt
-          echo "de47f15ab34a51171eb11be5767fe880fe165789" > commit.txt
-          { echo "Commit: de47f15ab34a51171eb11be5767fe880fe165789"; echo "Target: $TARGET"; cat SHA256SUMS; } >> "$GITHUB_STEP_SUMMARY"
+          echo "9bdb70f19e838dc7fdc22b91007601eba68f8ec3" > commit.txt
+          { echo "Commit: 9bdb70f19e838dc7fdc22b91007601eba68f8ec3"; echo "Target: $TARGET"; cat SHA256SUMS; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         id: distribution
         with:
-          name: package-${{ matrix.artifact }}-de47f15ab34a51171eb11be5767fe880fe165789-attempt${{ github.run_attempt }}
+          name: package-${{ matrix.artifact }}-9bdb70f19e838dc7fdc22b91007601eba68f8ec3-attempt${{ github.run_attempt }}
           path: output/package/
           if-no-files-found: error
       - uses: actions/download-artifact@v4
@@ -106,7 +106,7 @@ jobs:
         working-directory: output/downloaded
         run: |
           set -euo pipefail
-          [[ $(cat commit.txt) == "de47f15ab34a51171eb11be5767fe880fe165789" ]]
+          [[ $(cat commit.txt) == "9bdb70f19e838dc7fdc22b91007601eba68f8ec3" ]]
           cmp SHA256SUMS ../package/SHA256SUMS
           cmp filename.txt ../package/filename.txt
           shasum -a 256 --check SHA256SUMS
@@ -121,6 +121,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: smoke-${{ matrix.artifact }}-de47f15ab34a51171eb11be5767fe880fe165789-attempt${{ github.run_attempt }}
+          name: smoke-${{ matrix.artifact }}-9bdb70f19e838dc7fdc22b91007601eba68f8ec3-attempt${{ github.run_attempt }}
           path: output/package-smoke.log
           if-no-files-found: ignore
