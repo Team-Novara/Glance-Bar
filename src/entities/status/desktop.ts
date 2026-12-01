@@ -76,6 +76,7 @@ export type DesktopMediaState = DesktopStatusBaseState & {
   artist: string;
   timeLabel: string;
   accent: DesktopStatusAccentTone;
+  controllable?: boolean;
   playbackStatus?: "playing" | "paused" | "unavailable" | "unsupported";
   positionMs?: number;
   durationMs?: number;

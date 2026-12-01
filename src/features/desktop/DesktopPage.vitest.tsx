@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import * as monitor from "@/runtime/system/systemMonitorRuntime";
+import * as tauri from "@/runtime/tauri/tauriRuntime";
 
 import * as settings from "./hooks/useSettingsUI";
 import { DesktopPage } from "./DesktopPage";
@@ -121,4 +122,50 @@ it("shows the selected card immediately, renews its deadline and resumes automat
   const next = render(<DesktopPage />);
   expect(next.container.querySelector(".product-status-icon-resident")).toBeInTheDocument();
   next.unmount();
+});
+
+it("keeps read-only media visible without transport buttons on the initial read and later events", async () => {
+  vi.useFakeTimers();
+  const wire = {
+    available: true,
+    controllable: false,
+    playbackStatus: "playing",
+    progress: 20,
+    positionMs: 1_000,
+    durationMs: 5_000,
+    title: "First track",
+    code: "available",
+    checkedAt: Date.now(),
+  };
+  const loadStatus = tauri.loadTauriMediaSessionStatus;
+  vi.spyOn(tauri, "loadTauriMediaSessionStatus").mockImplementation(() =>
+    loadStatus({ invoke: async () => wire }),
+  );
+  const subscription = vi.spyOn(monitor, "onMediaSessionChanged").mockResolvedValue(() => {});
+  const { container, unmount } = render(<DesktopPage />);
+  const card = within(container.querySelector(".product-status-center")!);
+  await act(async () => {});
+  expect(card.getByText("First track")).toBeInTheDocument();
+  expect(card.getByText("0:01 / 0:05")).toBeInTheDocument();
+  expect(card.queryByRole("button")).not.toBeInTheDocument();
+
+  const publish = (raw: unknown) => {
+    const observed = monitor.parseMediaSessionChangedPayload(raw);
+    if (observed) subscription.mock.calls[0]![0](observed);
+  };
+  act(() => publish({ ...wire, title: "Second track" }));
+  expect(card.getByText("Second track")).toBeInTheDocument();
+  expect(card.queryByRole("button")).not.toBeInTheDocument();
+
+  // Windows builds predating the transport fact already supported all three actions.
+  act(() => publish({ ...wire, title: "Legacy session", controllable: undefined }));
+  expect(card.getByRole("button", { name: "Pause" })).toBeEnabled();
+  expect(card.getByRole("button", { name: "Previous" })).toBeEnabled();
+  expect(card.getByRole("button", { name: "Next" })).toBeEnabled();
+
+  act(() =>
+    publish({ ...wire, available: false, playbackStatus: "unsupported", code: "unsupported" }),
+  );
+  expect(container.querySelector(".product-status-icon-resident")).toBeInTheDocument();
+  unmount();
 });

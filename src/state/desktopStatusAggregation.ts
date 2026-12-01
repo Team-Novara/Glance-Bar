@@ -54,6 +54,7 @@ function snapshotMusicState(music: MusicState): DesktopMediaState {
   return {
     kind: "media",
     title: music.title,
+    controllable: music.controllable,
     subtitle: i18n.t("aggregation.nowPlaying"),
     source: "mock",
     artist: music.subtitle,
@@ -98,6 +99,7 @@ function snapshotRealMediaState(
     progressAccuracy: hasTimeline ? "exact" : "none",
     accent: "violet",
     playbackStatus: payload.playbackStatus,
+    controllable: payload.controllable,
     positionMs: payload.positionMs,
     durationMs: payload.durationMs,
     sourceHealth: {
