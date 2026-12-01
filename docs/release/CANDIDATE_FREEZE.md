@@ -1,10 +1,6 @@
 # Candidate Freeze — Versioned Validation Build
 
-> Status: process definition for plan Days 22-23 — a repeatable procedure, not
-> release evidence. No candidate build exists yet
-> ([KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) §1.3). When one is frozen by
-> following this runbook, record it in the [freeze record](#freeze-record) and
-> update the linked documents to cite the tag.
+> The current validation candidate is [`candidate/v1.0.0-rc1`](https://github.com/Team-Novara/Glance-Bar/tree/candidate/v1.0.0-rc1). The [freeze record](#freeze-record) identifies the commit, hosted gates and Windows x64 installer.
 
 Related: [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) §1.3,
 [RELEASE_DECISION_TEMPLATE.md](RELEASE_DECISION_TEMPLATE.md) §1-2,
@@ -27,8 +23,7 @@ needs, at minimum:
 - **Windows packaging**, produced and exercised from a clean checkout at the
   tagged commit ([KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) §1.1). The Linux
   deb rehearsal in [PACKAGING_REHEARSAL.md](../qa/PACKAGING_REHEARSAL.md)
-  covers the bundle pipeline only; no Windows installer has ever been built,
-  and that rehearsal's artifact was never installed or launched.
+  covers Linux bundle construction. Verify Windows install, first launch and uninstall on the target machine.
 - **Packaged-app runtime evidence** on real hardware: the physical Windows
   shell matrix (KNOWN_LIMITATIONS §2) and the six-hour workday soak (Gate C,
   KNOWN_LIMITATIONS §5.1).
@@ -109,7 +104,7 @@ The screenshot gate (7) captures the three-viewport PNG baseline of the
 `/showcase` page (1366x768 / 1440x900 / 1920x1080) locally; the screenshots
 are local evidence, not committed artifacts.
 
-**Required outcome: the last line is exactly `RELEASE-PRECHECK PASSED <commit>`
+**Required outcome: the summary includes `RELEASE-PRECHECK PASSED <commit>`
 and the exit code is 0.** Any other outcome means no freeze: fix the tree or
 the failing gate and rerun. A run on a dirty tree prints the full gate table
 but always ends FAILED — those results describe an unpinned tree and must not
@@ -162,10 +157,7 @@ git push origin candidate/vX.Y.Z-rcN
 In the same change that records the freeze (the known-limitations maintenance
 rule requires evidence updates to land with the evidence):
 
-- [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md) §1.3: replace "No versioned
-  candidate build exists yet" with the tag and commit. Keep the honest scope:
-  the §1.1/§1.2 packaging gaps, §2 hardware gaps, and §5 missing evidence are
-  untouched by a freeze and stay pending.
+- Update [known limitations](KNOWN_LIMITATIONS.md) §1 with the tag, commit, packaging result and any hosted installer observations. Keep the physical Windows and tester rows open until those results arrive.
 - [RELEASE_DECISION_TEMPLATE.md](RELEASE_DECISION_TEMPLATE.md) §1: set
   `Candidate commit` to the full hash and `Version / tag` to the tag.
 - The tester materials ([TESTER_GUIDE.md](TESTER_GUIDE.md),
@@ -174,9 +166,22 @@ rule requires evidence updates to land with the evidence):
 
 ## Freeze record
 
-One row per frozen candidate. This is the index the Day 30 decision record and
-the known-limitations update cite.
-
-| Date | Tag | Commit | Precheck run id | Docs updated |
+| Freeze date (UTC) | Tag | Full commit | Precheck run | Hosted workflow |
 |---|---|---|---|---|
-| | | | | |
+| 2026-12-01 | [`candidate/v1.0.0-rc1`](https://github.com/Team-Novara/Glance-Bar/tree/candidate/v1.0.0-rc1) | `f4a97300772e336dc0f92eacdfcbd1ca90839713` | `20261201-134157` | [Windows candidate, attempt 1](https://github.com/Team-Novara/Glance-Bar/actions/runs/46658775729/attempts/1) |
+
+The annotated tag object `620819bac4a1f0d350fdf7d5f6ec4986986257e7` resolves to the recorded commit. The run was triggered from `candidate-build/windows-f4a9730` and used a detached `HEAD`. The clean Ubuntu precheck finished with `RELEASE-PRECHECK PASSED f4a97300772e336dc0f92eacdfcbd1ca90839713`. The Windows Server 2022 job built the x64 NSIS installer from the same commit.
+
+| Artifact | Contents |
+|---|---|
+| [`windows-x64-f4a97300772e336dc0f92eacdfcbd1ca90839713-attempt1`](https://github.com/Team-Novara/Glance-Bar/actions/runs/46658775729/artifacts/15492654951) | `Glance Bar_1.0.0_x64-setup.exe` and its `candidate.txt` manifest |
+| [`precheck-f4a97300772e336dc0f92eacdfcbd1ca90839713-attempt1`](https://github.com/Team-Novara/Glance-Bar/actions/runs/46658775729/artifacts/15494852336) | `transcript.log` and the twelve gate logs under `20261201-134157/` |
+| [`windows-install-smoke-f4a97300772e336dc0f92eacdfcbd1ca90839713-attempt1`](https://github.com/Team-Novara/Glance-Bar/actions/runs/46658775729/artifacts/15494211956) | `windows-installer-smoke.txt` from the separate runner |
+
+A separate Windows Server 2022 runner verified the installer checksum, installed it silently with exit code 0, and observed the Glance Bar window. The installed process stayed alive for ten seconds. The silent uninstaller ran while the app was running, returned 0, and removed the executable and process. GitHub lists 2027-03-01 as the expiry date for all three artifacts.
+
+**Installer SHA-256**
+
+`5045EBF4D3A41ABAD52A1E01AD301D7F68B20F19EABC2608D1048AE0ECB5A287`
+
+The package is ready for the Windows physical scenarios, six-hour soak and tester sessions. Record results against this tag. [Gate results and open evidence](RELEASE_DECISION_TEMPLATE.md) · [Install instructions](TESTER_GUIDE.md)

@@ -1,10 +1,6 @@
 # Known Limitations — Windows MVP Release Candidate
 
-> Status: Draft for Gate D preparation — not release evidence. Compiled from the
-> execution plan and current documentation at `main` commit `2ffff11`; rows
-> re-audited against the current codebase at `main` commit `91feec8`
-> (2026-10-24). Items marked **pending evidence** have no hardware, packaging,
-> or tester proof yet; they must not be reported as verified behavior.
+> Candidate [`candidate/v1.0.0-rc1`](https://github.com/Team-Novara/Glance-Bar/tree/candidate/v1.0.0-rc1) was frozen on 2026-12-01 at `f4a97300772e336dc0f92eacdfcbd1ca90839713`. The [freeze record](CANDIDATE_FREEZE.md#freeze-record) identifies the build and automated results. Physical Windows validation and tester sessions remain open.
 
 Related: [TESTER_GUIDE.md](TESTER_GUIDE.md), [TESTER_CHECKLIST.md](TESTER_CHECKLIST.md),
 [RELEASE_DECISION_TEMPLATE.md](RELEASE_DECISION_TEMPLATE.md).
@@ -26,9 +22,9 @@ Sources: [30-day execution plan](../plans/2026-09-05_WINDOWS_MVP_30_DAY_EXECUTIO
 
 | # | Limitation | Status |
 |---|---|---|
-| 1.1 | No packaged installer has been produced or verified for Windows. Clean-checkout packaging evidence, installer launch, and uninstall-without-leftover-process checks are still open (plan Days 19-20). Partial evidence exists for the Linux packaging pipeline only: a real `.deb` was built and inspected read-only from `main` at `91feec8` ([PACKAGING_REHEARSAL.md](../qa/PACKAGING_REHEARSAL.md)); it was never installed or launched, and no Windows installer was produced. | **Pending evidence** |
-| 1.2 | All current verification ran through development workspaces and CI runners. The CI matrix (Node 20/22, Vite build, TypeScript, ESLint, Prettier check, Rust check/clippy/fmt plus `cargo test` on Ubuntu/macOS/Windows) is green, but no run proves the packaged app's behavior. | **Pending evidence** |
-| 1.3 | No versioned candidate build exists yet (plan Days 22-23). Until one is frozen, every tester session must record its source commit. | **Pending evidence** |
+| 1.1 | The Windows build produced `Glance Bar_1.0.0_x64-setup.exe`. A separate hosted Windows runner verified the checksum, installed and launched the app, and uninstalled it while it was running. A physical Windows walkthrough is still due. [Installer, checksum and smoke results](CANDIDATE_FREEZE.md#freeze-record) | **Hosted packaging and smoke passed. Physical install and shell pending.** |
+| 1.2 | All twelve clean-checkout release gates passed for `f4a97300772e336dc0f92eacdfcbd1ca90839713`. [Gate results](RELEASE_DECISION_TEMPLATE.md#2-quality-gates-clean-checkout-candidate-commit) | **Automated evidence recorded.** |
+| 1.3 | The annotated [`candidate/v1.0.0-rc1`](https://github.com/Team-Novara/Glance-Bar/tree/candidate/v1.0.0-rc1) tag identifies this candidate. Each tester records the tag and installer checksum for both sessions. | **Freeze recorded.** |
 
 ## 2. Windows hardware verification gaps
 

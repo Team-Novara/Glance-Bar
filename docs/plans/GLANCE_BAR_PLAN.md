@@ -2,24 +2,25 @@
 
 ## Active execution plan — 2026-12-01
 
-Starting from `3af75ae`, **open the first PR to stop simulated update events in production**. The first deliverable is a Windows candidate installer for the available self-test machine.
+At the December baseline, production emitted 30 simulated update events in one minute. Native download observations reached the bus without changing the visible card, and selecting Media in Settings left Resident on screen. The following changes have regression coverage through the desktop route.
 
-Allow two weeks for fixes and packaging and a third for Windows self-testing, assuming one developer also runs QA. Start recruiting three testers in week 1. Linux desktop and Mac access still need to be arranged. The September plan supplies the Windows scenarios and release criteria. [Windows MVP validation reference](2026-09-05_WINDOWS_MVP_30_DAY_EXECUTION_PLAN.md)
+The original schedule allowed two weeks for fixes and packaging, followed by a week of Windows self-testing. Recruit three testers while arranging a Linux desktop and a Mac for later milestones. The September plan defines the Windows scenarios and release criteria. [Windows MVP validation reference](2026-09-05_WINDOWS_MVP_30_DAY_EXECUTION_PLAN.md)
 
-### Weeks 1–2 · Desktop fixes
+### Completed desktop work
 
-At the baseline, a native-format download reached the bus while the desktop kept showing the resident card. Selecting media in Settings also left the resident card visible. A separate probe observed 30 simulated update events in one minute. Start each fix with a regression test. Merge PR 1 before PR 2 because forwarding the full task list also makes update tasks eligible for display.
-
-| PR | Change | Acceptance check |
+| Change | Implemented behavior | Evidence |
 | --- | --- | --- |
-| 1 · Production events | Keep the update provider registered as unsupported and run its simulation only in `/showcase`. Return `success: false` from the unimplemented install-update and dismiss-notification commands. | Advance the production providers' clock one hour and count zero update events. Verify the showcase update journey and check that unsuccessful actions produce accurate feedback. |
-| 2 · Download card | Pass the complete active bus snapshot, including `tasks`, to aggregation. Schedule cleanup at the nearest event expiry and cancel the timer on teardown. | Publish a native-format download and assert the card rendered on `/desktop`. Two simultaneous downloads show a count and indeterminate progress. An unconfirmed end shows the neutral message and clears after 8 seconds even when the bus receives no further events. |
-| 3 · Manual selection | Treat `preferredUntil` as an absolute deadline in both scheduler paths. Render the actual decision, remove the synthetic deadline, and move subscriber notifications out of React render. | Select media in Settings and assert the visible card immediately and at 19.999 seconds. At 20 seconds automatic priority resumes. Repeat with a second selection, an incoming download, a media session ending and a remount. |
-| 4 · Clipboard privacy | Detect changes and suppress repeats in native code. Send only `{ copiedAt }` on `clipboard-changed`. Update both locales and remove the preview, link action and unused raw-text read command. | Start with existing clipboard text, then copy test text and a URL. Only a new observation shows “Copied”, once, for 5 seconds. Verify that the event payload, diagnostics and UI contain none of the copied content. |
+| Production events | The unsupported update provider stays quiet in production. The simulation runs in the showcase. Unimplemented install-update and dismiss-notification commands return failure. | [PR #110](https://github.com/Team-Novara/Glance-Bar/pull/110) |
+| Download card | The desktop consumes the complete active bus snapshot. Two downloads show a count and indeterminate progress. An unconfirmed end clears after eight seconds, including when no new events arrive. | [PR #112](https://github.com/Team-Novara/Glance-Bar/pull/112) |
+| Manual selection | Selecting a card displays it immediately and pins it for 20 seconds. The scheduler resumes automatic priority at the deadline. Ending a media session clears stale state. | [PR #113](https://github.com/Team-Novara/Glance-Bar/pull/113) |
+| Clipboard | The native monitor keeps the startup baseline silent. A new text observation sends only the copy timestamp and renews a five-second “Copied” notice. | [PR #114](https://github.com/Team-Novara/Glance-Bar/pull/114) |
+| Native Settings | Tray and context-menu commands open Settings. The status selector updates the bar, and closing Settings restores its compact size. | [PR #115](https://github.com/Team-Novara/Glance-Bar/pull/115) |
 
-### End of week 2 through week 3 · Windows candidate
+Hosted builds run the twelve release checks before building the Windows x64 NSIS installer from the same commit. The freeze record holds the build identity and checksum. The next milestone requires the installed app and a Windows test machine. [Packaging workflow](https://github.com/Team-Novara/Glance-Bar/pull/111) · [Candidate freeze](../release/CANDIDATE_FREEZE.md#freeze-record)
 
-1. **Build the installer.** Run the 12 release checks on a clean commit and freeze that commit with the candidate tag. Build the Windows installer from it. Record the tag, commit, artifact name and SHA-256 alongside the install instructions. [Candidate freeze procedure](../release/CANDIDATE_FREEZE.md)
+### Windows candidate and physical verification
+
+1. **Installer built.** The annotated [`candidate/v1.0.0-rc1`](https://github.com/Team-Novara/Glance-Bar/tree/candidate/v1.0.0-rc1) tag identifies the commit that passed all 12 release checks. The hosted Windows build produced the x64 NSIS installer. [Build, checksum and gate logs](../release/CANDIDATE_FREEZE.md#freeze-record)
 2. **Verify the installed app.** Exercise Chrome, Edge and Firefox downloads, concurrent downloads and startup mid-download. Use two media players to test session changes and controls. Check focus activation, completion and observation-only behavior. Record Windows version, expected and observed results for each scenario. [MVP scenario matrix](../product/MVP_SCENARIO_MATRIX.md)
 3. **Use it for a workday.** Check tray recall after closing the window and restarting Explorer, autostart after reboot, fullscreen avoidance, position after restart, DPI and monitor changes, and uninstall. Record unavailable configurations. Run the installed candidate for six hours, recording CPU and memory at the start, midpoint and end, plus unexpected card transitions or recovery failures. [Windows shell checklist](../qa/WINDOWS_SHELL_VERIFICATION.md)
 4. **Decide on limited release.** Collect one guided and one normal-work session from each of at least three testers. Record `EXTEND` for missing evidence and `NO-GO` for blockers such as an open P0. Each P0/P1 fix gets a regression test, a repeat of the affected scenario and a two-hour soak. Record `GO` only when all release criteria are met for the same candidate. [Tester checklist](../release/TESTER_CHECKLIST.md) · [Release decision](../release/RELEASE_DECISION_TEMPLATE.md)
