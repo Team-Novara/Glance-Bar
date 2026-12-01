@@ -6,11 +6,17 @@ function Get-FocusRegistrySnapshot {
     $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($FocusRegistryPath)
     try {
         $hasValue = $null -ne $key -and $key.GetValueNames() -contains $FocusValueName
+        $kind = $null
+        $value = $null
+        if ($hasValue) {
+            $kind = $key.GetValueKind($FocusValueName)
+            $value = $key.GetValue($FocusValueName, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        }
         [pscustomobject]@{
             HadKey = $null -ne $key
             HadValue = $hasValue
-            Kind = if ($hasValue) { $key.GetValueKind($FocusValueName) }
-            Value = if ($hasValue) { ,$key.GetValue($FocusValueName, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) }
+            Kind = $kind
+            Value = $value
         }
     } finally { if ($key) { $key.Dispose() } }
 }
