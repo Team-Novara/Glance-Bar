@@ -69,12 +69,9 @@ version-specific detection gaps, if any, are unknown. **Pending evidence.**
   limitations, are documented intentions without hardware evidence.
   **Pending evidence.**
 
-### 3.4 Media — Windows validation open
+### 3.4 Media — Windows player controls
 
-- The GSMTC-based path exists with an explicit unavailable state and disabled
-  controls, but the required two-player Windows walkthrough (session
-  replacement, timeline edge cases, per-control verification — plan Days 8-9)
-  has not been run. **Pending evidence.**
+Frozen RC1 showed the correct playing track and artist as Chrome and Edge sessions changed. The installed Pause and Play controls changed Chrome's actual playback. RC1 also showed enabled Previous and Next buttons when the selected player reported both actions unavailable. Physical playback, player-specific timeline behavior and supported track skips remain open. [Hosted RC1 media evidence](CANDIDATE_FREEZE.md#hosted-windows-media-session-check)
 
 ### 3.5 Developer states (npm / git / docker) — not implemented
 
