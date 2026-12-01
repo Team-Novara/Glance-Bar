@@ -103,8 +103,10 @@ def exercise(binary, bus, backend):
         fullscreen_peer()
         print(f"{expected} PID {pid}, XID {first['window']}: Resident, same-process tray recall and Settings, "
               "disabled Settings switches, saved preferences preserved, fullscreen peer retained focus.", flush=True)
-        wait("native Quit", lambda: click_tray(bus, pid, "Quit"))
-        app.wait(timeout=8)
+        assert app.poll() is None
+        # The process can exit before the menu service replies to its Quit event.
+        wait("native Quit", lambda: app.poll() is not None or click_tray(bus, pid, "Quit"))
+        assert app.wait(timeout=8) == 0
     finally:
         if app.poll() is None:
             app.terminate()
