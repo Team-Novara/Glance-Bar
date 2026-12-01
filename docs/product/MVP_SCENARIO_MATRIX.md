@@ -101,7 +101,7 @@ Each MVP state must handle six scenarios. **Every scenario below is testable**: 
 
 | # | Scenario | Given | Expected bar behavior |
 |---|---|---|---|
-| D1 | **Normal** | A download is in progress and the Windows observer reports an active temporary file. | Shows the active download count, a detail line, an indeterminate progress rail, and a Native health badge. No browser-control buttons are shown. |
+| D1 | **Normal** | A browser writes a temporary file in the Windows Downloads known folder, including a location moved through Explorer. | Shows the active download count, a detail line, an indeterminate progress rail, and a Native health badge. No browser-control buttons are shown. |
 | D2 | **Empty** | No download task exists. | Download is not an active state. The bar does **not** show a download card; it falls back to the next active state, or to resident. |
 | D3 | **Unavailable** | The Downloads directory cannot be read, or the provider reports unsupported monitoring. | The provider reports an unavailable/degraded health fact. The bar does not show invented download activity or controls. |
 | D4 | **Completion** | A temporary download file is replaced by a final file and the observer can confirm the transition. | A bounded **"Download complete"** outcome may be surfaced. If the transition cannot be confirmed, use D5's neutral ended state instead. |

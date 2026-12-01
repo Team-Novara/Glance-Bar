@@ -65,12 +65,9 @@ mod folder {
 
     #[cfg(windows)]
     pub(crate) fn read() -> Result<u32, &'static str> {
-        #[allow(deprecated)]
-        let home = std::env::var_os("USERPROFILE")
-            .map(std::path::PathBuf::from)
-            .or_else(std::env::home_dir)
-            .ok_or("unsupported")?;
-        count(&home.join("Downloads"), WINDOWS_EXTENSIONS, usize::MAX)
+        // FOLDERID_Downloads follows moves made through the Windows shell.
+        let dir = dirs::download_dir().ok_or("error")?;
+        count(&dir, WINDOWS_EXTENSIONS, usize::MAX)
     }
 
     #[cfg(all(target_os = "linux", feature = "linux-downloads-validation"))]
