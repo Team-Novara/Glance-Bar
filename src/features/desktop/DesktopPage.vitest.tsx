@@ -16,9 +16,13 @@ it("displays observed downloads and returns to the resident card after an unconf
   vi.spyOn(monitor, "loadDownloadState").mockResolvedValue(undefined);
   const subscription = vi.spyOn(monitor, "onDownloadChanged").mockResolvedValue(() => {});
   const { container, unmount } = render(<DesktopPage />);
-  const publish = subscription.mock.calls[0]![0];
+  const publish = (wirePayload: unknown) => {
+    const payload = monitor.parseDownloadChangedPayload(wirePayload);
+    if (payload) subscription.mock.calls[0]![0](payload);
+  };
   const observation = {
     activeDownloads: 2,
+    progress: null,
     progressAccuracy: "none",
     controllable: false,
     code: "available",
