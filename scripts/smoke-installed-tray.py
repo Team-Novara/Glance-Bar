@@ -80,7 +80,18 @@ def tray_icon(panel_pid, watcher_pid):
             box = node.get_extents(Atspi.CoordType.SCREEN)
             if box.x >= 0 and box.y >= 0 and box.width > 1 and box.height > 1:
                 buttons.add((box.x + box.width // 2, box.y + box.height // 2))
-    return buttons.pop() if len(buttons) == 1 else None
+    if len(buttons) == 1:
+        return buttons.pop()
+    # An external GTK plug-in may register with the watcher before its button
+    # appears in the panel accessibility tree. Our fixture hosts only the tray.
+    windows = command("xdotool", "search", "--onlyvisible", "--pid", str(watcher_pid), check=False).splitlines()
+    plugs = [wid for wid in windows if "_XEMBED_INFO(_XEMBED_INFO)" in command("xprop", "-id", wid, "_XEMBED_INFO", check=False)]
+    if len(plugs) == 1:
+        box = dict(line.split("=", 1) for line in command("xdotool", "getwindowgeometry", "--shell", plugs[0]).splitlines())
+        width, height = int(box["WIDTH"]), int(box["HEIGHT"])
+        if width > 5 and height > 5:
+            return int(box["X"]) + width // 2, int(box["Y"]) + height // 2
+    return None
 
 
 def visible_window(pid):
