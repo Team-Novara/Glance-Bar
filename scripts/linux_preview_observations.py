@@ -40,7 +40,14 @@ def exercise_quiet_mode_and_download(pid, wait_for_view, locales):
     with subprocess.Popen(["node", str(fixture), os.environ["GLANCE_PREVIEW_DOWNLOAD_DIR"]],
                           stdin=subprocess.PIPE, text=True) as browser:
         try:
-            expect("Read-only Download for an in-progress Chromium transfer", "downloading")
+            def browser_download_visible(view):
+                status = browser.poll()
+                if status is not None:
+                    raise RuntimeError(f"Chromium transfer exited before observation with status {status}")
+                return view["downloading"] and not view["unexpected_controls"]
+
+            wait_for_view(pid, "Read-only Download for an in-progress Chromium transfer",
+                          browser_download_visible, extra_fields=fields)
             browser.communicate("\n", timeout=15)
             if browser.returncode:
                 raise RuntimeError(f"Chromium transfer returned {browser.returncode}")

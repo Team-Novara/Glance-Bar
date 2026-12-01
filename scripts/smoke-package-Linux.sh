@@ -87,6 +87,10 @@ icon=$(sed -n 's/^Icon=//p' "$desktop")
 icon_file="/usr/share/icons/hicolor/32x32/apps/$icon.png"
 grep -Fx "$icon_file" <<< "$files"
 [[ -s "$icon_file" ]]
+if [[ ${DESKTOP_PREVIEW:-0} == 1 ]]; then
+  # Keep the installed browser tools reachable when isolating the product's cache.
+  export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-${XDG_CACHE_HOME:-$HOME/.cache}/ms-playwright}"
+fi
 export XDG_CONFIG_HOME="$state/config" XDG_DATA_HOME="$state/data" XDG_CACHE_HOME="$state/cache" XDG_RUNTIME_DIR="$state/runtime"
 mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
 mkdir -m 700 "$XDG_RUNTIME_DIR"
