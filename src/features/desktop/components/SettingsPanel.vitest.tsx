@@ -146,6 +146,30 @@ describe("SettingsPanel i18n reactivity", () => {
     expect(screen.getAllByText("媒体").length).toBeGreaterThan(0);
   });
 
+  it("marks the language actually displayed for regional and fallback locales", async () => {
+    await changeLanguage("en-GB");
+    render(
+      <SettingsPanel
+        preferences={BASE_PREFERENCES}
+        activeStatusKind={null}
+        autostartEnabled={false}
+        providerRecords={[]}
+        {...NOOP_HANDLERS}
+      />,
+    );
+
+    const english = screen.getByRole("button", { name: "English" });
+    const chinese = screen.getByRole("button", { name: "简体中文" });
+    expect(english).toHaveAttribute("aria-pressed", "true");
+    expect(chinese).toHaveAttribute("aria-pressed", "false");
+    expect(english.closest(".win11-setting-row")).toHaveTextContent(i18n.t("common.enabled"));
+
+    await changeLanguage("fr-FR");
+    expect(english).toHaveAttribute("aria-pressed", "false");
+    expect(chinese).toHaveAttribute("aria-pressed", "true");
+    expect(chinese.closest(".win11-setting-row")).toHaveTextContent(i18n.t("common.enabled"));
+  });
+
   it("routes language row clicks through onSelectLanguage with the chosen language", async () => {
     await changeLanguage("en");
     const onSelectLanguage = vi.fn();

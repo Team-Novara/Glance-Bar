@@ -3,9 +3,12 @@ param(
     [string]$CandidateCommit = $env:GITHUB_SHA,
     [string]$InstallerSha256,
     [string]$InstallerName,
-    [ValidateSet('chrome', 'msedge')][string]$DownloadBrowser
+    [ValidateSet('chrome', 'msedge', 'firefox')][string]$DownloadBrowser,
+    [ValidateSet('after-launch', 'at-launch')][string]$DownloadTiming = 'after-launch',
+    [string]$MediaObserver
 )
 $ErrorActionPreference = 'Stop'
+if ($DownloadTiming -eq 'at-launch' -and !$DownloadBrowser) { throw 'Startup validation requires a browser.' }
 $artifact = 'output/downloaded-candidate'
 $report = 'output/windows-installer-smoke.txt'
 $work = Join-Path $env:RUNNER_TEMP ("glance-smoke-" + [guid]::NewGuid())
@@ -70,8 +73,26 @@ try {
     $uninstallCopy = Join-Path $work 'uninstall.exe'
     Copy-Item -LiteralPath $uninstaller -Destination $uninstallCopy
     $app = $null
+    $staged = $null
     try {
+        if ($DownloadTiming -eq 'at-launch') {
+            $ready = Join-Path $work 'transfers-ready'
+            $argsForNode = @('scripts/windows-browser-downloads.mjs', '--await-product', $DownloadBrowser, $CandidateCommit, $digest, [IO.Path]::GetFileName($work))
+            $staged = Start-Process -FilePath (Get-Command node).Source -ArgumentList $argsForNode -PassThru -NoNewWindow -WorkingDirectory (Get-Location).Path
+            $deadline = [Diagnostics.Stopwatch]::StartNew()
+            while (!(Test-Path -LiteralPath $ready)) {
+                if ($staged.HasExited -or $deadline.Elapsed.TotalSeconds -gt 90) { throw 'Browser did not prepare two transfers before launch.' }
+                Start-Sleep -Milliseconds 100
+            }
+            Assert-NoOtherApp 0
+            Record 'Confirmed two held browser transfers and no product process immediately before launch.'
+        }
         $app = Start-Process -FilePath $product -WorkingDirectory $installDir -PassThru
+        if ($staged) {
+            $pendingPid = Join-Path $work 'product-pid.tmp'
+            [IO.File]::WriteAllText($pendingPid, $app.Id.ToString())
+            [IO.File]::Move($pendingPid, (Join-Path $work 'product-pid'))
+        }
         $sawWindow = $false
         foreach ($second in 1..10) {
             if ($app.WaitForExit(1000)) { throw "Product exited during launch with code $($app.ExitCode)." }
@@ -81,10 +102,21 @@ try {
             }
         }
         Record "Installed app.exe (PID $($app.Id)) stayed running for ten seconds. Observed a Glance Bar main window: $sawWindow."
+        if ($MediaObserver) {
+            if (!$sawWindow) { throw 'An installed product window is required to observe media.' }
+            node scripts/windows-media-players.mjs $app.Id $MediaObserver $CandidateCommit $digest | Tee-Object -FilePath output/windows-media-transcript.txt
+            if ($LASTEXITCODE -ne 0) { throw 'Two-player Windows media validation failed.' }
+            $media = Get-Content -Raw -LiteralPath output/windows-media-players.json | ConvertFrom-Json
+            Record "Installed Windows media validation result: $($media.result)."
+        }
         if ($DownloadBrowser) {
             if (!$sawWindow) { throw 'An installed product window is required to observe downloads.' }
-            node scripts/windows-browser-downloads.mjs $app.Id $DownloadBrowser $CandidateCommit $digest
-            if ($LASTEXITCODE -ne 0) { throw "$DownloadBrowser download-card validation failed." }
+            if ($staged) {
+                if (!$staged.WaitForExit(90000) -or $staged.ExitCode -ne 0) { throw "$DownloadBrowser startup download-card validation failed." }
+            } else {
+                node scripts/windows-browser-downloads.mjs $app.Id $DownloadBrowser $CandidateCommit $digest
+                if ($LASTEXITCODE -ne 0) { throw "$DownloadBrowser download-card validation failed." }
+            }
             Record "Observed two $DownloadBrowser downloads, unconfirmed end and return to Resident in the installed product."
         }
     } catch {
@@ -92,6 +124,10 @@ try {
         Record "Launch check failed: $($_.Exception.Message)"
         throw
     } finally {
+        if ($staged -and !$staged.HasExited) {
+            $staged.Kill($true)
+            $staged.WaitForExit()
+        }
         $ownedId = if ($app -and !$app.HasExited) { $app.Id } else { 0 }
         Assert-NoOtherApp $ownedId
         $runningAtUninstall = $app -and !$app.HasExited

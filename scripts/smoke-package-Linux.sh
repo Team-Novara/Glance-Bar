@@ -20,14 +20,30 @@ if [[ ${1:-} == --desktop ]]; then
   openbox >"$XDG_RUNTIME_DIR/openbox.log" 2>&1 &
   wm_pid=$!
   app_pid=''
+  panel_pid=''
   cleanup_desktop() {
     if [[ -n "$app_pid" && $(readlink "/proc/$app_pid/exe") == "$executable" ]]; then
       kill "$app_pid" 2>/dev/null || true
     fi
+    if [[ -n "$panel_pid" ]]; then kill "$panel_pid" 2>/dev/null || true; fi
     kill "$wm_pid" 2>/dev/null || true
     wait "$wm_pid" 2>/dev/null || true
   }
   trap cleanup_desktop EXIT
+  unset NO_AT_BRIDGE
+  gsettings set org.gnome.desktop.interface toolkit-accessibility true
+  gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus \
+    --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled '<true>'
+  if [[ ${MPRIS_VALIDATION:-0} == 0 ]]; then
+    # A single tray plug-in makes the product icon unambiguous on this private panel.
+    panel_config="$XDG_CONFIG_HOME/xfce4/xfconf/xfce-perchannel-xml"
+    mkdir -p "$panel_config"
+    cp "$(dirname "$0")/fixtures/xfce4-panel.xml" "$panel_config/"
+    export XDG_CURRENT_DESKTOP=XFCE
+    xfce4-panel --disable-wm-check >"$XDG_RUNTIME_DIR/panel.log" 2>&1 &
+    panel_pid=$!
+    gdbus wait --session --timeout=20 org.kde.StatusNotifierWatcher || { cat "$XDG_RUNTIME_DIR/panel.log" >&2; exit 1; }
+  fi
   gio launch "$desktop"
   for ((i=0; i<45; i++)); do
     kill -0 "$wm_pid"
@@ -39,6 +55,11 @@ if [[ ${1:-} == --desktop ]]; then
         [[ $(readlink "/proc/$app_pid/exe") == "$executable" ]]
         xdotool search --all --onlyvisible --pid "$app_pid" --name '^Glance Bar$' >/dev/null
         echo "$desktop launched $executable (PID $app_pid), which owns a visible Glance Bar window under X11."
+        if [[ ${MPRIS_VALIDATION:-0} == 1 ]]; then
+          timeout --kill-after=5s 150s /usr/bin/python3 "$(dirname "$0")/smoke-installed-mpris.py" "$app_pid"
+        else
+          timeout --kill-after=5s 150s /usr/bin/python3 "$(dirname "$0")/smoke-installed-tray.py" "$app_pid" "$panel_pid"
+        fi
         exit 0
       fi
     fi
@@ -77,8 +98,8 @@ icon=$(sed -n 's/^Icon=//p' "$desktop")
 icon_file="/usr/share/icons/hicolor/32x32/apps/$icon.png"
 grep -Fx "$icon_file" <<< "$files"
 [[ -s "$icon_file" ]]
-export XDG_CONFIG_HOME="$state/config" XDG_DATA_HOME="$state/data" XDG_RUNTIME_DIR="$state/runtime"
-mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
+export XDG_CONFIG_HOME="$state/config" XDG_DATA_HOME="$state/data" XDG_CACHE_HOME="$state/cache" XDG_RUNTIME_DIR="$state/runtime"
+mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
 mkdir -m 700 "$XDG_RUNTIME_DIR"
 export GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
 if ! bwrap --ro-bind / / --unshare-user /usr/bin/true >/dev/null 2>&1; then
@@ -86,7 +107,8 @@ if ! bwrap --ro-bind / / --unshare-user /usr/bin/true >/dev/null 2>&1; then
   export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
   echo "WebKit sandbox disabled for this isolated smoke process: user namespace probe failed."
 fi
-dbus-run-session -- xvfb-run -a --server-args="-screen 0 1280x800x24" bash "$0" --desktop
+mkdir -p "$state/home"
+env HOME="$state/home" xvfb-run -a --server-args="-screen 0 1280x800x24" dbus-run-session -- bash "$0" --desktop
 cleanup
 trap - EXIT
 [[ ! -e "$executable" && ! -e "$desktop" ]]

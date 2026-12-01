@@ -7,7 +7,11 @@ import type {
   MediaSessionCode,
   MediaSessionObservation,
 } from "@/entities";
-import { isOptionalNonNegativeNumber, parseClipboardNotice } from "@/shared/lib/runtimeGuards";
+import {
+  isDownloadCount,
+  isOptionalNonNegativeNumber,
+  parseClipboardNotice,
+} from "@/shared/lib/runtimeGuards";
 
 import { getTauriInvoke, type TauriInvoke } from "../tauri/tauriRuntime";
 
@@ -20,7 +24,6 @@ export const NOTIFICATIONS_CHANGED_EVENT = "status-center://notifications-change
 export const CLIPBOARD_CHANGED_EVENT = "status-center://clipboard-changed";
 export const MEDIA_SESSION_CHANGED_EVENT = "status-center://media-session-changed";
 export const DOWNLOAD_CHANGED_EVENT = "status-center://download-changed";
-const MAX_ACTIVE_DOWNLOADS = 1_000;
 
 export type FocusAssistState = {
   active: boolean;
@@ -293,10 +296,7 @@ export function parseDownloadChangedPayload(value: unknown): DownloadChangedPayl
     return undefined;
   }
   if (
-    typeof activeDownloads !== "number" ||
-    !Number.isSafeInteger(activeDownloads) ||
-    activeDownloads < 0 ||
-    activeDownloads > MAX_ACTIVE_DOWNLOADS ||
+    !isDownloadCount(activeDownloads) ||
     typeof record.controllable !== "boolean" ||
     typeof record.checkedAt !== "number" ||
     !Number.isSafeInteger(record.checkedAt) ||
