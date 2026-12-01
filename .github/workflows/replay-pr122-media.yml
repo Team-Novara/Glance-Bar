@@ -1,0 +1,34 @@
+name: Exact PR 122 native Intel macOS media observation
+
+on:
+  push:
+    branches: [mac-media-proof/pr122-intel]
+
+permissions:
+  contents: read
+
+jobs:
+  observe:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: be0db8dc46342af6644beebaa746864f9e44754a
+      - name: Record source and native architecture
+        run: |
+          git rev-parse HEAD
+          test "$(git rev-parse HEAD)" = be0db8dc46342af6644beebaa746864f9e44754a
+          uname -sm
+          test "$(uname -m)" = x86_64
+          sw_vers
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Observe the two controlled publishers on the exact reviewed source
+        run: |
+          bash scripts/qa-macos-now-playing.sh
+          grep -F 'publisher=1' "$GITHUB_STEP_SUMMARY"
+          grep -F 'publisher=2' "$GITHUB_STEP_SUMMARY"
+          grep -F 'outcome=' "$GITHUB_STEP_SUMMARY"
