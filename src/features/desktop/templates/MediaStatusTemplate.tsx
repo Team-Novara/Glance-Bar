@@ -67,8 +67,8 @@ export function MediaStatusTemplate({ state }: MediaStatusTemplateProps) {
 
   return (
     <>
-      <div className={mediaIconClassName} aria-hidden="true">
-        <Disc3 size={20} strokeWidth={2.2} />
+      <div className={mediaIconClassName}>
+        <Disc3 size={20} strokeWidth={2.2} aria-hidden="true" />
         <GuestSourceHealthIndicator sourceHealth={state.sourceHealth} />
       </div>
       <DesktopStatusTemplateFrame

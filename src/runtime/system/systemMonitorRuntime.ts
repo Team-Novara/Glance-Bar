@@ -8,6 +8,7 @@ import type {
   MediaSessionObservation,
 } from "@/entities";
 import {
+  isDownloadCount,
   isOptionalNonNegativeNumber,
   parseClipboardNotice,
   parseMediaSupportedActions,
@@ -24,7 +25,6 @@ export const NOTIFICATIONS_CHANGED_EVENT = "status-center://notifications-change
 export const CLIPBOARD_CHANGED_EVENT = "status-center://clipboard-changed";
 export const MEDIA_SESSION_CHANGED_EVENT = "status-center://media-session-changed";
 export const DOWNLOAD_CHANGED_EVENT = "status-center://download-changed";
-const MAX_ACTIVE_DOWNLOADS = 1_000;
 
 export type FocusAssistState = {
   active: boolean;
@@ -243,22 +243,11 @@ function isMediaSessionCode(value: unknown): value is MediaSessionCode {
   );
 }
 
-/**
- * Whether real download folder monitoring is available in this environment.
- *
- * Monitoring is Windows-only for the MVP and requires the Tauri native runtime
- * (no runtime => we are outside the desktop app, e.g. a plain browser dev server).
- * The provider uses this to set its capability `support` fact: "available" only
- * when real monitoring works, "unsupported" otherwise (cross-platform stub).
- */
-export function getDownloadMonitorSupport(): "available" | "unsupported" {
-  if (!getTauriInvoke()) {
-    return "unsupported";
-  }
-  if (typeof navigator !== "undefined" && /Win/.test(navigator.platform)) {
-    return "available";
-  }
-  return "unsupported";
+/** Linux requires the native build and XDG directory to confirm support. */
+export function getDownloadMonitorSupport(): "available" | "preflight" | "unsupported" {
+  if (!getTauriInvoke() || typeof navigator === "undefined") return "unsupported";
+  if (/Win/.test(navigator.platform)) return "available";
+  return /^Linux/.test(navigator.platform) ? "preflight" : "unsupported";
 }
 
 export function onDownloadChanged(
@@ -311,10 +300,7 @@ export function parseDownloadChangedPayload(value: unknown): DownloadChangedPayl
     return undefined;
   }
   if (
-    typeof activeDownloads !== "number" ||
-    !Number.isSafeInteger(activeDownloads) ||
-    activeDownloads < 0 ||
-    activeDownloads > MAX_ACTIVE_DOWNLOADS ||
+    !isDownloadCount(activeDownloads) ||
     typeof record.controllable !== "boolean" ||
     typeof record.checkedAt !== "number" ||
     !Number.isSafeInteger(record.checkedAt) ||
