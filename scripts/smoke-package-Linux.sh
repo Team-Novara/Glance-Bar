@@ -28,6 +28,13 @@ if [[ ${1:-} == --desktop ]]; then
     wait "$wm_pid" 2>/dev/null || true
   }
   trap cleanup_desktop EXIT
+  if [[ ${MPRIS_VALIDATION:-0} == 1 ]]; then
+    # Enable the native WebKit accessibility bridge before the product starts.
+    unset NO_AT_BRIDGE
+    gsettings set org.gnome.desktop.interface toolkit-accessibility true
+    gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus \
+      --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled '<true>'
+  fi
   gio launch "$desktop"
   for ((i=0; i<45; i++)); do
     kill -0 "$wm_pid"
@@ -39,6 +46,9 @@ if [[ ${1:-} == --desktop ]]; then
         [[ $(readlink "/proc/$app_pid/exe") == "$executable" ]]
         xdotool search --all --onlyvisible --pid "$app_pid" --name '^Glance Bar$' >/dev/null
         echo "$desktop launched $executable (PID $app_pid), which owns a visible Glance Bar window under X11."
+        if [[ ${MPRIS_VALIDATION:-0} == 1 ]]; then
+          timeout --kill-after=5s 150s /usr/bin/python3 "$(dirname "$0")/smoke-installed-mpris.py" "$app_pid"
+        fi
         exit 0
       fi
     fi
@@ -77,8 +87,8 @@ icon=$(sed -n 's/^Icon=//p' "$desktop")
 icon_file="/usr/share/icons/hicolor/32x32/apps/$icon.png"
 grep -Fx "$icon_file" <<< "$files"
 [[ -s "$icon_file" ]]
-export XDG_CONFIG_HOME="$state/config" XDG_DATA_HOME="$state/data" XDG_RUNTIME_DIR="$state/runtime"
-mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME"
+export XDG_CONFIG_HOME="$state/config" XDG_DATA_HOME="$state/data" XDG_CACHE_HOME="$state/cache" XDG_RUNTIME_DIR="$state/runtime"
+mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
 mkdir -m 700 "$XDG_RUNTIME_DIR"
 export GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1
 if ! bwrap --ro-bind / / --unshare-user /usr/bin/true >/dev/null 2>&1; then
