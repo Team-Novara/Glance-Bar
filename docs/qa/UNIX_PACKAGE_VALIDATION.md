@@ -4,12 +4,18 @@ Run **Actions → Linux and macOS validation packages → Run workflow** on the 
 
 | Target | Package | Hosted installation check |
 |---|---|---|
-| Ubuntu 24.04 x64 | Debian package | Installs through APT, verifies the application icon and launcher, and opens the installed Glance Bar desktop entry on an isolated D-Bus/Xvfb/Openbox desktop. Checks that `/usr/bin/glance-bar` owns a visible Glance Bar window and purges the package. |
+| Ubuntu 24.04 x64 | Debian package | Installs through APT, verifies the application icon and launcher, and opens the installed Glance Bar desktop entry on an isolated D-Bus/Xvfb/Openbox desktop. The standard build adds a real Xfce panel, hides the window twice and uses the tray menu to recall the status center and open Settings. Both actions must recover the same installed PID and X11 window. The job then purges the package. |
 | macOS 15 Apple Silicon | ZIP containing Glance Bar.app | Verifies the ad hoc signature and arm64 executable, opens the installed bundle and observes its window. Launches again with the login item's `--minimized` argument, checks that the process stays alive with the bar hidden, then reopens the same bundle through Launch Services and checks that the same PID displays the bar. Removes the test installation after exit. |
 
 Download the `package-<target>-<commit>-attempt<N>` artifact from the run. Extract it, compare `commit.txt` with the requested revision, and run `shasum -a 256 --check SHA256SUMS` in that directory. On Ubuntu, install the listed .deb with `sudo apt install "./$(cat filename.txt)"`. On an Apple Silicon Mac, extract the ZIP with `ditto -x -k "$(cat filename.txt)" .` and open the app. The macOS package is ad hoc signed and has no Apple notarization ticket. Record any Gatekeeper prompt in a physical installation report.
 
 The `smoke-<target>-<commit>-attempt<N>` artifact contains the installer and window observations. On macOS, the observer also clicks the menu-bar icon when the runner already grants event-posting access and exposes a unique status item owned by the application. The log records whether this click ran. The Finder reopen check runs independently. Physical desktop verification still covers unobserved tray actions, actual login after reboot, saved preferences, display changes and platform-specific providers. [Platform checklist](../plans/STAGE6_CROSS_PLATFORM_DESIGN.md)
+
+## Linux tray recall
+
+The standard package job starts a single Status Tray plug-in in an isolated Xfce panel. On the private session bus it checks that the registered StatusNotifier item belongs to the installed product process and reads its exported menu order. After each window-manager close, the test locates the visible tray button through AT-SPI, right-clicks it and navigates the panel’s native GTK popup with the keyboard. WebKit must display the Resident metrics after **Show / Recall Status Center** and the Settings dialog after **Open Settings**. The smoke log records the Xfce version, PID and X11 window ID. [Tray observer](../../scripts/smoke-installed-tray.py)
+
+On December 1, 2026, the archived standard Linux package listed below passed both actions with Xfce 4.20.4, Openbox, Xvfb and Ayatana StatusNotifier on a private D-Bus session. The desktop entry launched the executable from the unpacked package. Both recalls preserved PID 110534 and XID 10485763. Native Wayland shells, physical desktops, other tray hosts and login after reboot remain open.
 
 ## Linux MPRIS validation build
 

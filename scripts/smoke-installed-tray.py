@@ -1,0 +1,132 @@
+"""Drive the installed app's native Xfce tray menu on a private X11 desktop."""
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import gi
+
+gi.require_version("Atspi", "2.0")
+from gi.repository import Atspi, Gio, GLib
+
+
+def command(*args, check=True):
+    return subprocess.run(args, capture_output=True, text=True, check=check, timeout=5).stdout.strip()
+
+
+def wait(description, probe):
+    deadline = time.monotonic() + 18
+    last = None
+    while time.monotonic() < deadline:
+        try:
+            last = probe()
+            if last:
+                return last
+        except GLib.Error as error:
+            last = str(error)
+        time.sleep(0.2)
+    raise RuntimeError(f"Timed out waiting for {description}: {last!r}")
+
+
+def call(bus, name, path, interface, method, parameters):
+    return bus.call_sync(name, path, interface, method, parameters, None,
+                         Gio.DBusCallFlags.NONE, 2000, None).unpack()[0]
+
+
+def bus_pid(bus, name):
+    return call(bus, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                "GetConnectionUnixProcessID", GLib.Variant("(s)", (name,)))
+
+
+def tray_menu(bus, app_pid):
+    props = "org.freedesktop.DBus.Properties"
+    registered = call(bus, "org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher", props, "Get",
+                      GLib.Variant("(ss)", ("org.kde.StatusNotifierWatcher", "RegisteredStatusNotifierItems")))
+    if len(registered) != 1:
+        return None
+    address, _, path = registered[0].partition("/")
+    if bus_pid(bus, address) != app_pid:
+        raise RuntimeError("The only registered tray icon belongs to another process")
+    menu = call(bus, address, "/" + path, props, "Get", GLib.Variant("(ss)", ("org.kde.StatusNotifierItem", "Menu")))
+    layout = bus.call_sync(address, menu, "com.canonical.dbusmenu", "GetLayout",
+                           GLib.Variant("(iias)", (0, 1, ["label", "type", "enabled", "visible"])), None,
+                           Gio.DBusCallFlags.NONE, 2000, None).unpack()[1]
+    return [row["label"] for _, row, _ in layout[2] if "label" in row and row.get("visible", True) and row.get("enabled", True)]
+
+
+def nodes(pids):
+    # Dispatch AT-SPI's pending events before reading the native GTK/WebKit trees.
+    context = GLib.MainContext.default()
+    until = time.monotonic() + 0.1
+    while context.pending() and time.monotonic() < until:
+        context.iteration(False)
+    desktop = Atspi.get_desktop(0)
+    apps = (desktop.get_child_at_index(i) for i in range(desktop.get_child_count()))
+    pending = [app for app in apps if app and app.get_process_id() in pids]
+    while pending:
+        node = pending.pop()
+        yield node
+        for i in range(node.get_child_count()):
+            child = node.get_child_at_index(i)
+            if child:
+                pending.append(child)
+
+
+def tray_icon(panel_pid, watcher_pid):
+    buttons = set()
+    for node in nodes({panel_pid, watcher_pid}):
+        if node.get_role() == Atspi.Role.PUSH_BUTTON and node.get_state_set().contains(Atspi.StateType.SHOWING):
+            box = node.get_extents(Atspi.CoordType.SCREEN)
+            if box.x >= 0 and box.y >= 0 and box.width > 1 and box.height > 1:
+                buttons.add((box.x + box.width // 2, box.y + box.height // 2))
+    return buttons.pop() if len(buttons) == 1 else None
+
+
+def visible_window(pid):
+    return command("xdotool", "search", "--all", "--onlyvisible", "--pid", str(pid), "--name", "^Glance Bar$", check=False)
+
+
+def popup_is_visible(watcher_pid):
+    windows = command("xdotool", "search", "--onlyvisible", "--pid", str(watcher_pid), check=False).splitlines()
+    return any("_NET_WM_WINDOW_TYPE_POPUP_MENU" in command("xprop", "-id", wid, "_NET_WM_WINDOW_TYPE", check=False)
+               for wid in windows)
+
+
+def web_view(pid, want_settings, titles):
+    found = {(node.get_role(), node.get_name() or "") for node in nodes({pid})}
+    document = any(role == Atspi.Role.DOCUMENT_WEB for role, _ in found)
+    cpu = any(role == Atspi.Role.PROGRESS_BAR and "CPU" in name for role, name in found)
+    settings = any(role == Atspi.Role.DIALOG and name in titles for role, name in found)
+    return document and cpu and settings == want_settings
+
+
+def main():
+    pid, panel_pid = map(int, sys.argv[1:])
+    titles = {json.loads(path.read_text())["settings"]["panel"]["title"]
+              for path in (Path(__file__).resolve().parents[1] / "src/i18n").glob("*.json")}
+    Atspi.set_timeout(1000, 2000)
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    watcher = bus_pid(bus, "org.kde.StatusNotifierWatcher")
+    labels = wait("the app's StatusNotifier menu", lambda: tray_menu(bus, pid))
+    xid = wait("the original visible window", lambda: visible_window(pid))
+    if len(xid.splitlines()) != 1:
+        raise RuntimeError(f"Expected one product window, found {xid!r}")
+    wait("the initial WebKit Resident card", lambda: web_view(pid, False, titles))
+    print(f"X11 {command('xfce4-panel', '--version').splitlines()[0]}: app PID {pid}, XID {xid}, "
+          f"StatusNotifier host PID {watcher}, native menu {labels}", flush=True)
+    for label, settings in [("Show / Recall Status Center", False), ("Open Settings", True)]:
+        command("wmctrl", "-ic", hex(int(xid)))
+        wait("close-to-tray", lambda: not visible_window(pid))
+        x, y = wait("the panel's single visible tray button", lambda: tray_icon(panel_pid, watcher))
+        command("xdotool", "mousemove", str(x), str(y), "click", "3")
+        wait("the panel's native popup menu", lambda: popup_is_visible(watcher))
+        # Read the published menu order, then navigate the actual GTK popup.
+        command("xdotool", "key", "Home", *(["Down"] * labels.index(label)), "Return")
+        wait("the original PID and window after menu activation", lambda: visible_window(pid) == xid)
+        wait(f"the WebKit view after {label}", lambda: web_view(pid, settings, titles))
+        print(f"{label}: recalled PID {pid}, XID {xid}; WebKit Resident visible, Settings dialog={settings}.", flush=True)
+
+
+if __name__ == "__main__":
+    main()
