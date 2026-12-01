@@ -134,6 +134,7 @@ it("keeps read-only media visible without transport buttons on the initial read 
     positionMs: 1_000,
     durationMs: 5_000,
     title: "First track",
+    artist: "First artist",
     code: "available",
     checkedAt: Date.now(),
   };
@@ -146,6 +147,7 @@ it("keeps read-only media visible without transport buttons on the initial read 
   const card = within(container.querySelector(".product-status-center")!);
   await act(async () => {});
   expect(card.getByText("First track")).toBeInTheDocument();
+  expect(card.getByRole("paragraph")).toHaveTextContent("First artist");
   expect(card.getByText("0:01 / 0:05")).toBeInTheDocument();
   expect(card.queryByRole("button")).not.toBeInTheDocument();
 
@@ -153,8 +155,9 @@ it("keeps read-only media visible without transport buttons on the initial read 
     const observed = monitor.parseMediaSessionChangedPayload(raw);
     if (observed) subscription.mock.calls[0]![0](observed);
   };
-  act(() => publish({ ...wire, title: "Second track" }));
+  act(() => publish({ ...wire, title: "Second track", artist: "Second artist" }));
   expect(card.getByText("Second track")).toBeInTheDocument();
+  expect(card.getByRole("paragraph")).toHaveTextContent("Second artist");
   expect(card.queryByRole("button")).not.toBeInTheDocument();
 
   // Windows builds predating the transport fact already supported all three actions.

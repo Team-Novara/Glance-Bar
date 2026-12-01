@@ -24,7 +24,7 @@ The bar shows the observed media session and offers playback controls when the s
 | Aspect | Definition |
 |---|---|
 | **Source** | A media session reported by the system (real provider) or, when no system session is present, the mock music provider. The real provider takes priority over the mock. |
-| **Display** | Track title, artist, a progress bar, and an elapsed/total time label when the player exposes a timeline. A small health badge indicates whether the data is live from the system, from the app, or unavailable. A read-only session keeps its playback details and timeline visible. |
+| **Display** | The compact card shows the track title and artist and exposes both to screen readers. It shows a progress bar and an elapsed/total time label when the player exposes a timeline. A small health badge indicates whether the data is live from the system, from the app, or unavailable. A read-only session keeps its playback details and timeline visible. |
 | **Expiry** | The media state is shown while a session is active. When nothing is playing (or the session is paused/stopped), media is no longer an active state and the bar moves on. |
 | **Actions** | A controllable session shows previous track, play/pause and next track. A native observation with `controllable: false` hides all three buttons. Windows payloads from versions before this field retain their transport controls. |
 | **Fallback** | If a detected player has no usable playback data, the bar shows **"No player detection"**. When no player is present at all, media simply is not an active state and the bar falls back to the next useful state. |
