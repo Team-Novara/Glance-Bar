@@ -1,4 +1,5 @@
 """Check an installed Glance Bar WebKit view on the test-owned X11/D-Bus session."""
+import json
 import os
 import subprocess
 import sys
@@ -13,10 +14,15 @@ from gi.repository import Atspi, GLib
 TITLE = "Glance validation track"
 ARTIST = "MPRIS fixture"
 EXE = "/usr/bin/glance-bar"
-TRANSPORT = {"play", "pause", "previous", "next"}
+LOCALES = [
+    json.loads(path.read_text()) for path in (Path(__file__).resolve().parents[1] / "src/i18n").glob("*.json")
+]
+MEMORY = {locale["metrics"]["memory"] for locale in LOCALES}
+TRANSPORT = {locale["media"][key].casefold() for locale in LOCALES for key in ("play", "pause", "previous", "next")}
+NOT_FOUND = {locale["notFound"]["title"] for locale in LOCALES}
 
 
-def read_view(pid):
+def read_view(pid, diagnostic=False):
     """Restrict the accessibility walk to the installed application's subtree."""
     if os.readlink(f"/proc/{pid}/exe") != EXE:
         raise RuntimeError("The installed product process changed")
@@ -24,6 +30,7 @@ def read_view(pid):
     labels, buttons = set(), set()
     roots = [desktop.get_child_at_index(i) for i in range(desktop.get_child_count())]
     pending = [app for app in roots if app and app.get_process_id() == pid]
+    tree = []
     nodes = 0
     while pending:
         item = pending.pop()
@@ -33,11 +40,19 @@ def read_view(pid):
         name = (item.get_name() or "").strip()
         if name:
             labels.add(name)
-        if item.get_role() in (Atspi.Role.PUSH_BUTTON, Atspi.Role.TOGGLE_BUTTON):
+        role = item.get_role()
+        if role in (Atspi.Role.PUSH_BUTTON, Atspi.Role.TOGGLE_BUTTON):
             buttons.add(name.casefold())
         text = item.get_text_iface()
-        if text is not None:
-            labels.add(Atspi.Text.get_text(text, 0, -1) or "")
+        content = Atspi.Text.get_text(text, 0, -1) or "" if text is not None else ""
+        labels.add(content)
+        if diagnostic and len(tree) < 32:
+            tree.append((item.get_role_name(), name[:70], content[:70]))
+            document = item.get_document_iface()
+            if document is not None:
+                attributes = Atspi.Document.get_document_attributes(document) or {}
+                tree.append(("document", {k: v[:100] for k, v in attributes.items() if k.lower() in ("uri", "docurl")}))
+
         for i in range(item.get_child_count()):
             child = item.get_child_at_index(i)
             if child is not None:
@@ -45,10 +60,12 @@ def read_view(pid):
     contents = "\n".join(labels)
     return {
         "nodes": nodes,
-        "resident": "CPU" in contents and "Memory" in contents,
+        "resident": "CPU" in contents and any(memory in contents for memory in MEMORY),
+        "not_found": any(title in contents for title in NOT_FOUND),
         "title": TITLE in contents,
         "artist": ARTIST in contents,
         "controls": sorted(buttons & TRANSPORT),
+        **({"tree": tree} if diagnostic else {}),
     }
 
 
@@ -59,6 +76,8 @@ def wait_for_view(pid, description, predicate, stable_seconds=0):
     while time.monotonic() < deadline:
         try:
             last = read_view(pid)
+            if last["not_found"]:
+                raise RuntimeError(f"Installed app displayed its page-not-found screen: {read_view(pid, diagnostic=True)}")
             if predicate(last):
                 if matched_since is None:
                     matched_since = time.monotonic()
@@ -70,6 +89,7 @@ def wait_for_view(pid, description, predicate, stable_seconds=0):
         except GLib.Error as error:
             matched_since, last = None, str(error)
         time.sleep(0.3)
+    print("Product accessibility tree from the isolated session:", read_view(pid, diagnostic=True), flush=True)
     raise RuntimeError(f"{description}: timed out; last observation {last}")
 
 

@@ -96,7 +96,7 @@ if ! bwrap --ro-bind / / --unshare-user /usr/bin/true >/dev/null 2>&1; then
   export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
   echo "WebKit sandbox disabled for this isolated smoke process: user namespace probe failed."
 fi
-dbus-run-session -- xvfb-run -a --server-args="-screen 0 1280x800x24" bash "$0" --desktop
+xvfb-run -a --server-args="-screen 0 1280x800x24" dbus-run-session -- bash "$0" --desktop
 cleanup
 trap - EXIT
 [[ ! -e "$executable" && ! -e "$desktop" ]]
