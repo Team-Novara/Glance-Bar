@@ -1,4 +1,5 @@
 """Drive the installed app's native Xfce tray menu on a private X11 desktop."""
+from contextlib import contextmanager, nullcontext
 import json
 import os
 import signal
@@ -185,6 +186,43 @@ def verify_login(bus, pid, panel_pid, watcher, labels, titles, toggle_labels):
             os.kill(login_pid, signal.SIGTERM)
 
 
+@contextmanager
+def restarted_panel(bus, pid, xid, panel_pid, watcher_pid):
+    def name_query(method, name):
+        return call(bus, "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                    method, GLib.Variant("(s)", (name,)))
+
+    names = ("org.xfce.Panel", "org.kde.StatusNotifierWatcher")
+    if tuple(bus_pid(bus, name) for name in names) != (panel_pid, watcher_pid):
+        raise RuntimeError("The expected Xfce host does not own the test bus services")
+    owners = tuple(name_query("GetNameOwner", name) for name in names)
+    command("wmctrl", "-ic", hex(int(xid)))
+    wait("window hidden before restarting the host", lambda: not visible_window(pid))
+    command("xfce4-panel", "--quit")
+    wait("both original D-Bus services to disappear", lambda: not any(name_query("NameHasOwner", name) for name in names))
+    panel = subprocess.Popen(["xfce4-panel", "--disable-wm-check"])
+    try:
+        wait("both replacement D-Bus services", lambda: all(name_query("NameHasOwner", name) for name in names))
+        if any(name_query("GetNameOwner", name) == old for name, old in zip(names, owners)):
+            raise RuntimeError("A previous D-Bus service still owns the tray host")
+        new_watcher = bus_pid(bus, names[1])
+        if bus_pid(bus, names[0]) != panel.pid or new_watcher == watcher_pid:
+            raise RuntimeError("The replacement panel and watcher PIDs were not observed")
+        labels = wait("the original product to register on the replacement host", lambda: tray_menu(bus, pid))
+        if visible_window(pid):
+            raise RuntimeError("Replacing the panel unexpectedly revealed the hidden window")
+        print(f"X11 host restarted while PID {pid}, XID {xid} was hidden: panel {panel_pid} -> {panel.pid}, "
+              f"watcher {watcher_pid} -> {new_watcher}. The original process re-registered its menu.", flush=True)
+        yield panel.pid, new_watcher, labels
+    finally:
+        panel.terminate()
+        try:
+            panel.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            panel.kill()
+            panel.wait(timeout=5)
+
+
 def main():
     pid, panel_pid = map(int, sys.argv[1:])
     locales = [json.loads(path.read_text()) for path in (Path(__file__).resolve().parents[1] / "src/i18n").glob("*.json")]
@@ -218,15 +256,19 @@ def main():
         wait("WebKit Resident after keyboard recall", lambda: web_view(pid, False, titles))
         print(f"Alt+Shift+Space recalled PID {pid}, XID {xid}, with the Resident card visible.", flush=True)
 
-    for label, settings in [("Show / Recall Status Center", False), ("Open Settings", True)]:
-        command("wmctrl", "-ic", hex(int(xid)))
-        wait("close-to-tray", lambda: not visible_window(pid))
-        activate_menu(panel_pid, watcher, labels, label)
-        wait("the original PID and window after menu activation", lambda: visible_window(pid) == xid)
-        wait(f"the WebKit view after {label}", lambda: web_view(pid, settings, titles))
-        print(f"{label}: recalled PID {pid}, XID {xid}; WebKit Resident visible, Settings dialog={settings}.", flush=True)
+    host = (nullcontext((panel_pid, watcher, labels)) if os.environ.get("GLANCE_TEST_MISSING_SPACE") == "1"
+            else restarted_panel(bus, pid, xid, panel_pid, watcher))
+    with host as (panel_pid, watcher, labels):
+        for label, settings in [("Show / Recall Status Center", False), ("Open Settings", True)]:
+            if visible_window(pid):
+                command("wmctrl", "-ic", hex(int(xid)))
+            wait("close-to-tray", lambda: not visible_window(pid))
+            activate_menu(panel_pid, watcher, labels, label)
+            wait("the original PID and window after menu activation", lambda: visible_window(pid) == xid)
+            wait(f"the WebKit view after {label}", lambda: web_view(pid, settings, titles))
+            print(f"{label}: recalled PID {pid}, XID {xid}; WebKit Resident visible, Settings dialog={settings}.", flush=True)
 
-    verify_login(bus, pid, panel_pid, watcher, labels, titles, toggle_labels)
+        verify_login(bus, pid, panel_pid, watcher, labels, titles, toggle_labels)
 
 
 if __name__ == "__main__":
