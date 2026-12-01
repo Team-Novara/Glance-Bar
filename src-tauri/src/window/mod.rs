@@ -26,12 +26,12 @@ pub trait PlatformWindowPolicy {
     /// WebView2/DWM late-init resets (windows only; no-op elsewhere).
     fn disable_shadow(window: &WebviewWindow, shutdown: Arc<AtomicBool>);
 
-    /// Apply WS_EX_TOOLWINDOW and drop WS_EX_APPWINDOW (windows only).
+    /// Set the platform tool-window style when supported.
     fn apply_tool_style(window: &WebviewWindow) -> Result<(), String>;
 
     /// Apply the floating preference using the platform's window stacking policy.
     fn set_z_order(window: &WebviewWindow, floating: bool) -> Result<(), String>;
 
-    /// True if the foreground window covers the nearest monitor (windows only).
-    fn foreground_is_fullscreen() -> bool;
+    /// Check the foreground window on the overlay's native display backend.
+    fn foreground_is_fullscreen(window: &WebviewWindow) -> bool;
 }

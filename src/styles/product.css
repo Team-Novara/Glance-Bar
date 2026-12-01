@@ -1109,6 +1109,12 @@ button {
     white-space: nowrap;
   }
 
+  .win11-setting-feedback {
+    color: var(--win11-text);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
   .win11-setting-action {
     flex-shrink: 0;
     display: flex;
@@ -1175,11 +1181,16 @@ button {
     pointer-events: none;
   }
 
-  .win11-toggle:hover {
+  .win11-toggle:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  .win11-toggle:enabled:hover {
     border-color: #606060;
   }
 
-  .win11-toggle:hover .win11-toggle-thumb {
+  .win11-toggle:enabled:hover .win11-toggle-thumb {
     width: 12px;
     height: 12px;
   }

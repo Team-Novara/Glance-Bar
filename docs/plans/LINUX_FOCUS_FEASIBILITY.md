@@ -321,6 +321,18 @@ stub and that no schema/D-Bus access happens while gated (pattern:
    update the gate test in the same change, and record the evidence in the
    STAGE6 checkpoint format.
 
+### Plasma 6.3.6 session evidence
+
+On Debian 13 amd64, `scripts/test-linux-plasma-focus.sh` starts Plasma Shell on a private D-Bus and Xvfb display. It checks that the process it launched owns `org.freedesktop.Notifications`. KDE’s `kde-inhibit --notifications` holds an inhibition while its child runs. The same native Glance Bar reader observed `Inhibited` change from false to true and back to false. Every payload was read-only with an empty profile. Terminating the shell produced `unsupported`, and starting it again restored `available`.
+
+Two middle-clicks on the real Notifications applet in an isolated Plasma panel toggled `Inhibited` from false to true and back to false. AT-SPI identified the applet by its accessible role and owning Plasma Shell process. The Tauri desktop card followed these applet changes from Resident to Focus, completion and Resident.
+
+The Tauri desktop on the same X11 setup displayed Focus while KDE held an inhibition, then completion and Resident after release. When the shell exited during an active inhibition, the same application window returned directly to Resident. The next inhibition on the restarted Plasma Shell displayed Focus again. The active and completion cards had no Stop action or timer.
+
+Plasma installs an activatable notification service even while its shell is absent. The previous property read started `plasma_waitforname` and timed out with `error`. The reader now sets the D-Bus `NO_AUTO_START` flag on `Properties.Get`. The private-session check records any attempted activation of the distro helper and expects zero attempts through shell exit and restart.
+
+Run the script on a Linux host with the project’s Rust and GTK build dependencies, Plasma Workspace, Plasma Desktop, `kactivitymanagerd`, Openbox, Xvfb, Xauth and a session D-Bus. Debian 13 ships `kde-inhibit` and `plasma_waitforname` with Plasma Workspace. The applet switch in a physical Plasma session, native Wayland and older Plasma versions remain field checks.
+
 **Validation checklist before the gate flips.**
 
 - **GNOME, X11 and Wayland sessions, pinned distro versions (include one

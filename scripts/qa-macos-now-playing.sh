@@ -40,7 +40,10 @@ done
 cargo test --locked --manifest-path src-tauri/Cargo.toml --lib \
     media::macos::observation_probe::external_players -- --exact --ignored --nocapture
 # cargo exits successfully even if the test filter matches nothing.
-test -s "$work/result.txt"
+if [[ ! -s "$work/result.txt" ]]; then
+    echo 'The native external_players test did not produce an observation.' >&2
+    exit 1
+fi
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
     {
         echo '### Public macOS Now Playing observation'

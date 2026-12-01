@@ -30,8 +30,8 @@ export function UpdateStatusTemplate({ state }: UpdateStatusTemplateProps) {
 
   return (
     <>
-      <div className="product-status-icon product-status-icon-update" aria-hidden="true">
-        <RefreshCw size={20} strokeWidth={2.2} />
+      <div className="product-status-icon product-status-icon-update">
+        <RefreshCw size={20} strokeWidth={2.2} aria-hidden="true" />
         <GuestSourceHealthIndicator sourceHealth={state.sourceHealth} />
       </div>
       <DesktopStatusTemplateFrame

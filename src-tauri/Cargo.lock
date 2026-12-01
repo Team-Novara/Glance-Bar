@@ -80,6 +80,7 @@ name = "app"
 version = "1.0.0"
 dependencies = [
  "arboard",
+ "dirs 6.0.0",
  "gio",
  "log",
  "objc2",
