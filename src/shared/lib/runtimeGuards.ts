@@ -181,3 +181,7 @@ export function clampProgress(value: number | undefined, fallback = 0): number {
   }
   return Math.max(0, Math.min(100, value));
 }
+
+export function isDownloadCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= 1_000;
+}
