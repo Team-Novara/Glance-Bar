@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   package:
@@ -113,11 +114,27 @@ jobs:
           name: package-${{ matrix.artifact }}-${{ github.sha }}-attempt${{ github.run_attempt }}
           path: output/package/
           if-no-files-found: error
-      - uses: actions/download-artifact@v4
-        with:
-          artifact-ids: ${{ steps.distribution.outputs.artifact-id }}
-          merge-multiple: true
-          path: output/downloaded
+      - name: Download the published archive by immutable ID
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.distribution.outputs.artifact-id }}
+          ZIP_DIGEST: ${{ steps.distribution.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ && "${ZIP_DIGEST#sha256:}" =~ ^[a-fA-F0-9]{64}$ ]]
+          archive=$(mktemp "$RUNNER_TEMP/glance-package.XXXXXX")
+          trap 'rm -f "$archive"' EXIT
+          for delay in 0 2 4 8 16 30; do
+            sleep "$delay"
+            if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" >"$archive"; then
+              printf '%s  %s\n' "${ZIP_DIGEST#sha256:}" "$archive" | shasum -a 256 --check
+              unzip -q "$archive" -d output/downloaded
+              exit 0
+            fi
+          done
+          echo "The uploaded archive $ARTIFACT_ID did not become downloadable." >&2
+          exit 1
       - name: Check the downloaded package against the build
         shell: bash
         working-directory: output/downloaded
