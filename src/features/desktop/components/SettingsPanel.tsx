@@ -43,6 +43,7 @@ export type SettingsPanelProps = {
   preferences: DesktopStatusPreferences;
   activeStatusKind: DesktopStatusKind | null;
   autostartEnabled: boolean;
+  autostartWriteFailed?: boolean;
   providerRecords: ProviderRegistryRecord[];
   diagnosticEvents?: HubEvent[];
   onToggleAlwaysFloat: () => void;
@@ -99,6 +100,7 @@ export function SettingsPanel({
   preferences,
   activeStatusKind,
   autostartEnabled,
+  autostartWriteFailed,
   providerRecords,
   diagnosticEvents,
   onToggleAlwaysFloat,
@@ -192,6 +194,7 @@ export function SettingsPanel({
               icon={Power}
               title={t("settings.toggles.autostart.title")}
               description={t("settings.toggles.autostart.description")}
+              feedback={autostartWriteFailed ? t("settings.toggles.autostart.writeFailed") : ""}
               isLast
             >
               <Win11Toggle
@@ -331,12 +334,14 @@ function SettingRow({
   icon: Icon,
   title,
   description,
+  feedback,
   children,
   isLast = false,
 }: {
   icon: LucideIcon;
   title: string;
   description: string;
+  feedback?: string;
   children: React.ReactNode;
   isLast?: boolean;
 }) {
@@ -348,6 +353,11 @@ function SettingRow({
       <div className="win11-setting-content">
         <span className="win11-setting-title">{title}</span>
         <span className="win11-setting-desc">{description}</span>
+        {feedback !== undefined && (
+          <span role="status" className="win11-setting-feedback">
+            {feedback}
+          </span>
+        )}
       </div>
       <div className="win11-setting-action">{children}</div>
     </div>
