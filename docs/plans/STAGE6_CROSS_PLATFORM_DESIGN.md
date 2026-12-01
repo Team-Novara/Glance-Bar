@@ -88,6 +88,26 @@ way until it has been validated on a real Linux desktop.
 
 ## macOS media implementation checkpoint - 2026-10-24
 
+### Reproducing the public API observation
+
+In an isolated macOS login session with Xcode Command Line Tools, Python 3 and
+the project's Rust toolchain installed, run `bash scripts/qa-macos-now-playing.sh`.
+Two temporary, separately identified app bundles play silent audio and publish
+distinct synthetic titles, one after the other. Each checks its own audio playback,
+playback state and metadata. A separate process samples Glance Bar's actual
+Rust Now Playing reader during playback and again after the publisher exits.
+The observer runs in the Rust test harness. Packaged shell validation uses the
+installed application in a separate test.
+The report contains booleans for the synthetic markers and a bounded outcome.
+[Native observation workflow](../../.github/workflows/macos-media-observation.yml)
+
+The workflow reports `neither-observed` only when both publisher controls succeeded.
+A failed control produces `inconclusive-publisher-control`. Seeing both playing
+publishers and their subsequent disappearance produces `observed-both`. A partial
+or stale read has its own outcome. The production gate stays closed pending
+packaged tests with independent media players on a Mac. A successful CI job
+records that the experiment ran to completion.
+
 The macOS media-session provider (`src-tauri/src/media/macos.rs`) now contains
 a complete NowPlaying observation implementation behind the STAGE6 validation
 gate, mirroring the gated Linux MPRIS provider. The capability still reports
