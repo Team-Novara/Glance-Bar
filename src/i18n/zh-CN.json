@@ -138,7 +138,8 @@
       },
       "autostart": {
         "title": "登录时启动",
-        "description": "登录系统时自动打开 Glance Bar。"
+        "description": "登录系统时自动打开 Glance Bar。",
+        "writeFailed": "未能更改登录时启动设置，请重试。"
       }
     },
     "actions": {
@@ -229,7 +230,26 @@
     "resume": "继续下载",
     "cancel": "取消下载",
     "controlFailed": "下载控制失败",
-    "progressUnknown": "下载进度不可用"
+    "progressUnknown": "下载进度不可用",
+    "observation": {
+      "active": {
+        "title_one": "正在下载",
+        "title_other": "正在下载 {{count}} 项",
+        "detail": "进行中"
+      },
+      "completed": {
+        "title": "下载已完成",
+        "detail": "已保存至下载文件夹"
+      },
+      "ended_unknown": {
+        "title": "下载已结束",
+        "detail": "无法确认下载结果"
+      },
+      "error": {
+        "title": "下载状态不可用",
+        "detail": "无法读取下载活动"
+      }
+    }
   },
   "update": {
     "installNow": "立即安装",

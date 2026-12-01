@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import i18n from "@/i18n";
 import * as monitor from "@/runtime/system/systemMonitorRuntime";
 import * as tauri from "@/runtime/tauri/tauriRuntime";
 
@@ -48,6 +49,55 @@ it("displays observed downloads and returns to the resident card after an unconf
   expect(screen.queryByText("Download ended")).not.toBeInTheDocument();
   expect(container.querySelector(".product-status-icon-resident")).toBeInTheDocument();
   unmount();
+});
+
+it("renders a live native download in the selected language without a new observation", async () => {
+  vi.spyOn(monitor, "getDownloadMonitorSupport").mockReturnValue("available");
+  vi.spyOn(monitor, "loadDownloadState").mockResolvedValue(undefined);
+  const subscription = vi.spyOn(monitor, "onDownloadChanged").mockResolvedValue(() => {});
+  const page = render(<DesktopPage />);
+  const publish = (status: monitor.DownloadChangedPayload["status"], activeDownloads: number) => {
+    const payload = monitor.parseDownloadChangedPayload({
+      status,
+      activeDownloads,
+      checkedAt: Date.now(),
+      code: status === "error" ? "permission-denied" : "available",
+      progressAccuracy: "none",
+      controllable: false,
+    });
+    expect(payload).toBeDefined();
+    act(() => subscription.mock.calls[0]![0](payload!));
+  };
+  try {
+    await act(async () => {
+      await i18n.changeLanguage("en");
+    });
+    publish("active", 1);
+    expect(screen.getByText("Downloading")).toBeInTheDocument();
+    publish("active", 2);
+    expect(screen.getByText("2 downloads")).toBeInTheDocument();
+    await act(async () => {
+      await i18n.changeLanguage("zh-CN");
+    });
+    expect(screen.getByText("正在下载 2 项")).toBeInTheDocument();
+    expect(screen.getByText("下载任务")).toBeInTheDocument();
+    expect(screen.getByText("进行中")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "下载进度不可用" })).not.toHaveAttribute(
+      "aria-valuenow",
+    );
+    publish("ended_unknown", 0);
+    expect(screen.getByText("下载已结束")).toBeInTheDocument();
+    expect(screen.getByText("无法确认下载结果")).toBeInTheDocument();
+    publish("error", 0);
+    expect(screen.getByText("下载状态不可用")).toBeInTheDocument();
+    expect(screen.getByText("无法读取下载活动")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  } finally {
+    page.unmount();
+    await act(async () => {
+      await i18n.changeLanguage("en");
+    });
+  }
 });
 
 it("shows the selected card immediately, renews its deadline and resumes automatic priority", async () => {
