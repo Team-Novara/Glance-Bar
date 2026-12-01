@@ -184,4 +184,8 @@ A separate Windows Server 2022 runner verified the installer checksum, installed
 
 `5045EBF4D3A41ABAD52A1E01AD301D7F68B20F19EABC2608D1048AE0ECB5A287`
 
+### Hosted browser download check
+
+The [browser validation workflow](../../.github/workflows/windows-browser-validation.yml) reuses the recorded RC1 artifact. It verifies the frozen installer filename, commit and SHA-256 before installation. Separate Windows Server 2022 runners use clean Chrome and Edge profiles to download two files from a loopback HTTP server into the user's Downloads folder. Windows UI Automation observes the installed Glance Bar window for the initial Resident card, “2 downloads” with indeterminate progress and no browser controls, “Download ended”, and the return to Resident. Each run checks the saved fixture contents and uninstalls the candidate. The workflow artifacts record the browser version, observed states and installer identity. Physical desktop testing and the six-hour workday have separate evidence requirements.
+
 The package is ready for the Windows physical scenarios, six-hour soak and tester sessions. Record results against this tag. [Gate results and open evidence](RELEASE_DECISION_TEMPLATE.md) · [Install instructions](TESTER_GUIDE.md)
