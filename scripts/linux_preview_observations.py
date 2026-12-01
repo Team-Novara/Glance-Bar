@@ -7,6 +7,15 @@ from pathlib import Path
 def exercise_quiet_mode_and_download(pid, wait_for_view, locales):
     focus = {loc["aggregation"]["focusMode"] for loc in locales}
     ended = {loc["aggregation"]["focusSessionEnded"] for loc in locales}
+    downloads = [loc["download"]["observation"] for loc in locales]
+    # The fixture creates one transfer. Chinese uses the "other" plural
+    # category even for one, while English uses "one".
+    active_titles = {
+        copy["active"][form].replace("{{count}}", "1")
+        for copy in downloads
+        for form in ("title_one", "title_other")
+    }
+    ended_titles = {copy["ended_unknown"]["title"] for copy in downloads}
     controls = {loc["focus"]["stop"].casefold() for loc in locales}
     controls.update(loc["download"][action].casefold() for loc in locales
                     for action in ("pause", "resume", "cancel"))
@@ -15,8 +24,8 @@ def exercise_quiet_mode_and_download(pid, wait_for_view, locales):
         return {
             "focus": bool(focus & labels),
             "focus_ended": bool(ended & labels),
-            "downloading": "Downloading" in labels,
-            "download_ended": "Download ended" in labels,
+            "downloading": bool(active_titles & labels),
+            "download_ended": bool(ended_titles & labels),
             "unexpected_controls": sorted(controls & buttons),
         }
 
