@@ -46,6 +46,8 @@ jobs:
 
   package:
     needs: precheck
+    outputs:
+      installer-id: ${{ steps.publish.outputs.artifact-id }}
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -76,8 +78,32 @@ jobs:
           @("Commit: $env:GITHUB_SHA", "Installer: $($installer.Name)", "SHA256: $hash") |
             Set-Content (Join-Path $out.FullName 'candidate.txt') -Encoding utf8
           Get-Content (Join-Path $out.FullName 'candidate.txt') | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
-      - uses: actions/upload-artifact@v4
+      - id: publish
+        uses: actions/upload-artifact@v4
         with:
           name: windows-x64-${{ github.sha }}-attempt${{ github.run_attempt }}
           path: output/windows-candidate/
           if-no-files-found: error
+
+  installer-smoke:
+    needs: package
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.package.outputs.installer-id }}
+          merge-multiple: true
+          path: output/downloaded-candidate
+      - name: Install, launch and uninstall the published candidate
+        shell: pwsh
+        run: ./scripts/windows-installer-smoke.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-install-smoke-${{ github.sha }}-attempt${{ github.run_attempt }}
+          path: output/windows-installer-smoke.txt
+          if-no-files-found: warn
