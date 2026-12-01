@@ -69,10 +69,10 @@ export function DesktopPage() {
 
   // Launch-at-login toggle — the native autostart IPC stays inside the
   // hook; the page must not import runtime modules directly.
-  const { autostartEnabled, toggleAutostart } = useAutostart();
+  const { autostartEnabled, autostartWriteFailed, toggleAutostart } = useAutostart();
 
   // Preferences
-  const { preferences, updatePreferences } = usePreferences();
+  const { preferences, updatePreferences, windowPolicy } = usePreferences();
 
   // Language selection — persists through the preferences runtime path so the
   // native tray menu follows the same setting, and keeps i18next in sync.
@@ -102,7 +102,7 @@ export function DesktopPage() {
 
   // Overlay policy (fullscreen avoidance + floating)
   const { overlayStateRef } = useOverlayPolicy({
-    avoidFullscreen: preferences.avoidFullscreen,
+    avoidFullscreen: preferences.avoidFullscreen && windowPolicy?.avoidFullscreen !== false,
     isDraggingRef,
   });
 
@@ -157,9 +157,11 @@ export function DesktopPage() {
 
       {settingsOpen ? (
         <SettingsPanel
+          windowPolicy={windowPolicy}
           preferences={preferences}
           activeStatusKind={activeStatusKind}
           autostartEnabled={autostartEnabled}
+          autostartWriteFailed={autostartWriteFailed}
           providerRecords={providerRecords}
           diagnosticEvents={diagnosticEvents}
           onToggleAlwaysFloat={toggleAlwaysFloat}

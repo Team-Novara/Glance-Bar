@@ -5,8 +5,11 @@ param(
     [string]$InstallerName,
     [ValidateSet('chrome', 'msedge', 'firefox')][string]$DownloadBrowser,
     [ValidateSet('after-launch', 'at-launch')][string]$DownloadTiming = 'after-launch',
+    [switch]$ClipboardValidation,
     [string]$MediaObserver,
-    [switch]$KeyboardRecall
+    [switch]$FocusValidation,
+    [switch]$KeyboardRecall,
+    [ValidateRange(0, 360)][int]$SoakMinutes = 0
 )
 $ErrorActionPreference = 'Stop'
 if ($DownloadTiming -eq 'at-launch' -and !$DownloadBrowser) { throw 'Startup validation requires a browser.' }
@@ -75,7 +78,19 @@ try {
     Copy-Item -LiteralPath $uninstaller -Destination $uninstallCopy
     $app = $null
     $staged = $null
+    $focusOriginal = $null
+    $focusRestoreError = $null
     try {
+        if ($FocusValidation) {
+            if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') {
+                throw 'Focus registry fixtures require a disposable hosted Windows runner.'
+            }
+            . "$PSScriptRoot/fixtures/windows-focus-registry.ps1"
+            $focusOriginal = Get-FocusRegistrySnapshot
+            Record "QuietHours before fixture: key existed=$($focusOriginal.HadKey), NFPEnabled existed=$($focusOriginal.HadValue), original kind=$($focusOriginal.Kind)."
+            Clear-FocusFixtureValue
+            if ((Get-FocusRegistrySnapshot).HadValue) { throw 'Could not prepare the unavailable Focus source before launch.' }
+        }
         if ($DownloadTiming -eq 'at-launch') {
             $ready = Join-Path $work 'transfers-ready'
             $argsForNode = @('scripts/windows-browser-downloads.mjs', '--await-product', $DownloadBrowser, $CandidateCommit, $digest, [IO.Path]::GetFileName($work))
@@ -88,7 +103,16 @@ try {
             Assert-NoOtherApp 0
             Record 'Confirmed two held browser transfers and no product process immediately before launch.'
         }
+        if ($ClipboardValidation) {
+            & powershell.exe -STA -NoProfile -NonInteractive -File "$PSScriptRoot/observe-windows-clipboard.ps1" -Seed
+            if ($LASTEXITCODE -ne 0) { throw 'Could not seed the disposable clipboard before launch.' }
+        }
         $app = Start-Process -FilePath $product -WorkingDirectory $installDir -PassThru
+        if ($ClipboardValidation) {
+            & powershell.exe -STA -NoProfile -NonInteractive -File "$PSScriptRoot/observe-windows-clipboard.ps1" -ProductId $app.Id -CandidateCommit $CandidateCommit -InstallerSha256 $digest
+            if ($LASTEXITCODE -ne 0) { throw 'Installed clipboard validation failed.' }
+            Record 'Verified startup silence, private copy notice, same-text renewal, expiry, and silent clear and image copy.'
+        }
         if ($staged) {
             $pendingPid = Join-Path $work 'product-pid.tmp'
             [IO.File]::WriteAllText($pendingPid, $app.Id.ToString())
@@ -107,6 +131,12 @@ try {
             $result = & "$PSScriptRoot/observe-windows-keyboard-recall.ps1" -ProductId $app.Id
             Record $result
         }
+        if ($FocusValidation) {
+            if (!$sawWindow) { throw 'An installed WebView2 window is required to observe Focus.' }
+            & powershell.exe -NoProfile -NonInteractive -File "$PSScriptRoot/observe-windows-focus-card.ps1" -ProductId $app.Id -CandidateCommit $CandidateCommit -InstallerSha256 $digest
+            if ($LASTEXITCODE -ne 0) { throw 'Installed Windows Focus validation failed.' }
+            Record 'Observed unavailable source and Resident, active Focus, Stop writing DWORD zero, timed completion and return to Resident.'
+        }
         if ($MediaObserver) {
             if (!$sawWindow) { throw 'An installed product window is required to observe media.' }
             node scripts/windows-media-players.mjs $app.Id $MediaObserver $CandidateCommit $digest | Tee-Object -FilePath output/windows-media-transcript.txt
@@ -124,11 +154,24 @@ try {
             }
             Record "Observed two $DownloadBrowser downloads, unconfirmed end and return to Resident in the installed product."
         }
+        if ($SoakMinutes -gt 0) {
+            & "$PSScriptRoot/observe-windows-soak.ps1" -Product $app -Minutes $SoakMinutes -CandidateCommit $CandidateCommit -InstallerSha256 $digest
+            Record "Completed the $SoakMinutes-minute installed desktop soak with initial and midpoint download recovery."
+        }
     } catch {
         # Keep the launch failure visible if uninstall also fails in the finally block.
         Record "Launch check failed: $($_.Exception.Message)"
         throw
     } finally {
+        if ($null -ne $focusOriginal) {
+            try {
+                Restore-FocusRegistrySnapshot $focusOriginal
+                Record 'Restored the original QuietHours key, NFPEnabled presence, kind and value before uninstall.'
+            } catch {
+                $focusRestoreError = $_
+                Record "Focus fixture restoration failed: $($_.Exception.Message)"
+            }
+        }
         if ($staged -and !$staged.HasExited) {
             $staged.Kill($true)
             $staged.WaitForExit()
@@ -144,6 +187,7 @@ try {
         Assert-NoOtherApp 0
         Record 'Verified removal of the installed executable and absence of the product process.'
     }
+    if ($focusRestoreError) { throw $focusRestoreError }
     if (!$runningAtUninstall) { throw 'Product exited before silent uninstall began.' }
 } catch {
     Record "FAIL: $($_.Exception.Message)"

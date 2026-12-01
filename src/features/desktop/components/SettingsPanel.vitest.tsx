@@ -76,6 +76,29 @@ function makeRecord(id, name, kind, lifecycle, health, order) {
 }
 
 describe("SettingsPanel i18n reactivity", () => {
+  it("shows unavailable stacking controls without changing the saved preferences", async () => {
+    await act(() => i18n.changeLanguage("en"));
+    render(
+      <SettingsPanel
+        preferences={BASE_PREFERENCES}
+        windowPolicy={{ alwaysFloat: false, avoidFullscreen: false }}
+        activeStatusKind="resident"
+        autostartEnabled={false}
+        providerRecords={[]}
+        {...NOOP_HANDLERS}
+      />,
+    );
+    for (const name of ["Always Float", "Avoid Fullscreen"]) {
+      const control = screen.getByRole("switch", { name }) as HTMLButtonElement;
+      expect(control.disabled).toBe(true);
+      expect(control.getAttribute("aria-checked")).toBe("false");
+    }
+    expect(screen.getAllByText("Unavailable in this desktop session.")).toHaveLength(2);
+    expect(
+      (screen.getByRole("switch", { name: "Lock Position" }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+  });
+
   it("renders translated section labels on mount in current language", async () => {
     await changeLanguage("en");
     render(

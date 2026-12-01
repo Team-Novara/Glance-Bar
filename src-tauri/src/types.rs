@@ -121,6 +121,21 @@ pub struct StatusWindowPosition {
     pub scale_factor_milli: u16,
 }
 
+#[derive(Clone, Copy, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WindowPolicySupport {
+    pub always_float: bool,
+    pub avoid_fullscreen: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StatusCenterSettingsSnapshot {
+    pub preferences: DesktopStatusPreferences,
+    #[cfg(target_os = "linux")]
+    pub window_policy: WindowPolicySupport,
+}
+
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StatusCenterSettingsPayload {
@@ -141,6 +156,7 @@ pub struct StatusCenterMenuActionPayload {
 }
 
 pub struct StatusCenterMenuItems<R: tauri::Runtime> {
+    pub window_policy: WindowPolicySupport,
     pub menu: Menu<R>,
     pub always_float: tauri::menu::CheckMenuItem<R>,
     pub avoid_fullscreen: tauri::menu::CheckMenuItem<R>,
@@ -228,11 +244,21 @@ pub struct GuestProviderCapabilitiesPayload {
     pub providers: Vec<GuestProviderCapability>,
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Serialize)]
+pub struct MediaSupportedActions {
+    pub play: bool,
+    pub pause: bool,
+    pub previous: bool,
+    pub next: bool,
+}
+
 #[derive(Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaSessionStatus {
     pub available: bool,
     pub controllable: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub supported_actions: Option<MediaSupportedActions>,
     pub playback_status: &'static str,
     pub progress: u8,
     pub position_ms: Option<u64>,
