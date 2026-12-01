@@ -1,0 +1,55 @@
+name: Replay the published Ubuntu package preference round trip
+on:
+  push:
+    branches: ["platform-smoke/linux-preference-roundtrip/**"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    name: Install standard Debian artifact and verify native preferences across relaunch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46720283675
+          artifact-ids: 15527240580
+          merge-multiple: true
+          path: output/downloaded
+      - name: Verify published source and Debian package digest
+        working-directory: output/downloaded
+        run: |
+          set -euo pipefail
+          grep -Fx '40fc8b59f1325bcc2d75c2777fc37db6b5205f4e' commit.txt
+          grep -Fx 'Glance Bar_1.0.0_amd64.deb' filename.txt
+          grep -Fx 'e516f207fee2cc49f229db169ac9b30b4716b282f93e430f8934326b030cb386  Glance Bar_1.0.0_amd64.deb' SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - name: Install the private X11 session dependencies
+        run: |
+          set -euo pipefail
+          packages=(libwebkit2gtk-4.1-0 libayatana-appindicator3-1 dbus-x11 bubblewrap openbox xdotool xvfb xauth xfce4-panel wmctrl x11-utils x11-xserver-utils at-spi2-core gir1.2-atspi-2.0 python3-gi gsettings-desktop-schemas)
+          options=(-y --no-install-recommends -o Acquire::Retries=0 -o Acquire::http::Timeout=8 -o Acquire::https::Timeout=8)
+          if ! sudo timeout 70s apt-get "${options[@]}" --download-only install "${packages[@]}"; then
+            mirror="$RUNNER_TEMP/tray-apt"
+            mkdir -p "$mirror/lists" "$mirror/parts"
+            echo "deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble main universe" > "$mirror/ubuntu.list"
+            echo "deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble-updates main universe" >> "$mirror/ubuntu.list"
+            echo "deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://security.ubuntu.com/ubuntu noble-security main universe" >> "$mirror/ubuntu.list"
+            options+=(-o "Dir::Etc::sourcelist=$mirror/ubuntu.list" -o "Dir::Etc::sourceparts=$mirror/parts" -o "Dir::State::lists=$mirror/lists")
+            sudo timeout 105s apt-get "${options[@]}" -o APT::Update::Error-Mode=any update
+            sudo timeout 140s apt-get "${options[@]}" --download-only install "${packages[@]}"
+          fi
+          sudo apt-get "${options[@]}" --no-download install "${packages[@]}"
+      - name: Install through APT, exercise Settings and both native menus and purge
+        run: |
+          set -o pipefail
+          bash scripts/smoke-package-Linux.sh 'output/downloaded/Glance Bar_1.0.0_amd64.deb' 2>&1 | tee output/xfce-preference-roundtrip.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xfce-preference-roundtrip-${{ github.sha }}-attempt${{ github.run_attempt }}
+          path: output/xfce-preference-roundtrip.log
+          if-no-files-found: warn
