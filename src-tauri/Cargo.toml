@@ -14,6 +14,11 @@ default-run = "app"
 [features]
 linux-mpris-validation = []
 linux-focus-validation = []
+macos-window-check = []
+
+[[example]]
+name = "macos_window_level"
+required-features = ["macos-window-check"]
 
 [lib]
 name = "app_lib"
