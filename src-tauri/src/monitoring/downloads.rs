@@ -281,8 +281,8 @@ mod tests {
         );
     }
 
-    // The repo browser harness drives the real native reader from a private
-    // XDG_CONFIG_HOME. Only the public observation is sent back to the harness.
+    // The harness drives the native reader in a private Linux XDG configuration
+    // or a disposable Mac account. Only the public observation is returned.
     #[cfg(any(
         all(target_os = "linux", feature = "linux-downloads-validation"),
         all(target_os = "macos", feature = "macos-downloads-validation")
