@@ -42,7 +42,7 @@ describe("NotificationStatusTemplate", () => {
     const state = mockNotificationState();
     render(<NotificationStatusTemplate state={state} />);
 
-    expect(screen.getByText("Mock")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Mock" })).toBeInTheDocument();
   });
 
   it("calls dismissNotification when the dismiss button is clicked", async () => {
