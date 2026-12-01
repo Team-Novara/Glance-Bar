@@ -29,6 +29,10 @@ A separate session-manager check used the same archived package with Xfce Sessio
 
 A private Linux profile with a read-only autostart directory also exercised the native commands through the real WebKit page. Enabling and disabling returned operation-specific permission errors to JavaScript. The rejected responses contained no filesystem path, and restoring write access allowed both operations to succeed.
 
+## Linux preference persistence
+
+The standard package smoke uses the actual WebKit Settings controls to select English and then Simplified Chinese, and enable Lock Position. It checks the native StatusNotifier labels and the GTK context menu. After Quit and relaunch through the installed desktop entry, a new PID must restore the Chinese tray and Settings and the checked native lock item. Toggling the native item must update Settings and the preferences file. The check then returns the product to English and unlocked for the other package checks. [Preference observer](../../scripts/smoke-installed-preferences.py)
+
 ## Linux MPRIS validation build
 
 The additional `package-x86_64-unknown-linux-gnu-mpris-validation-<commit>-attempt<N>` artifact contains a .deb with an `mpris-validation` package version and a `feature.txt` manifest. This build opts into the Cargo feature `linux-mpris-validation`. The standard Linux artifact uses the default feature set. Install one flavor at a time on a test machine, since both own the same Debian package name and desktop entry.
