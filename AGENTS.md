@@ -54,6 +54,17 @@ cargo clippy --manifest-path src-tauri/Cargo.toml -- -W clippy::all
 
 Before freezing a release candidate, run `node scripts/release-precheck.mjs` on a clean checkout and record its commit and result. The freeze procedure lists all 12 checks and the evidence needed for the candidate. [Candidate freeze procedure](docs/release/CANDIDATE_FREEZE.md)
 
+## Resuming CXWorkflow development
+
+Use the official CLI from [jay77721/CXWorkflow](https://github.com/jay77721/CXWorkflow). From the shared Glance Bar checkout, run the following commands with the path to that CLI. Read the current task and latest Secretary brief before continuing a feature branch.
+
+```sh
+python3 /path/to/CXWorkflow/scripts/cxwf.py --root "$PWD" status
+python3 /path/to/CXWorkflow/scripts/cxwf.py --root "$PWD" check
+```
+
+The Secretary keeps task state, events, decisions and briefs in the checkout's local `.cxworkflow/`. Point the CLI at this same checkout from every worktree. On a fresh checkout with no workflow state, use the CLI's `init` command to start the local record. Track merged behavior and release evidence in the repository documents.
+
 ## Documentation and Git
 
 - Update current docs in the same change as the behavior, contract, structure or quality gate they describe. Treat `docs/archive/` as read-only historical evidence.
