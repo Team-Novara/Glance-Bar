@@ -2,6 +2,7 @@
 from contextlib import contextmanager, nullcontext
 import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -41,16 +42,24 @@ def bus_pid(bus, name):
                 "GetConnectionUnixProcessID", GLib.Variant("(s)", (name,)))
 
 
+def registered_item(bus):
+    registered = call(bus, "org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher", "org.freedesktop.DBus.Properties",
+                      "Get", GLib.Variant("(ss)", ("org.kde.StatusNotifierWatcher", "RegisteredStatusNotifierItems")))
+    if len(registered) == 1:
+        address, _, path = registered[0].partition("/")
+        return address, "/" + path, bus_pid(bus, address)
+    return None
+
+
 def tray_menu(bus, app_pid):
-    props = "org.freedesktop.DBus.Properties"
-    registered = call(bus, "org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher", props, "Get",
-                      GLib.Variant("(ss)", ("org.kde.StatusNotifierWatcher", "RegisteredStatusNotifierItems")))
-    if len(registered) != 1:
+    item = registered_item(bus)
+    if not item:
         return None
-    address, _, path = registered[0].partition("/")
-    if bus_pid(bus, address) != app_pid:
+    address, path, owner = item
+    if owner != app_pid:
         raise RuntimeError("The only registered tray icon belongs to another process")
-    menu = call(bus, address, "/" + path, props, "Get", GLib.Variant("(ss)", ("org.kde.StatusNotifierItem", "Menu")))
+    props = "org.freedesktop.DBus.Properties"
+    menu = call(bus, address, path, props, "Get", GLib.Variant("(ss)", ("org.kde.StatusNotifierItem", "Menu")))
     layout = bus.call_sync(address, menu, "com.canonical.dbusmenu", "GetLayout",
                            GLib.Variant("(iias)", (0, 1, ["label", "type", "enabled", "visible"])), None,
                            Gio.DBusCallFlags.NONE, 2000, None).unpack()[1]
@@ -122,6 +131,61 @@ def activate_menu(panel_pid, watcher, labels, label):
     command("xdotool", "key", "Home", *(["Down"] * labels.index(label)), "Return")
 
 
+def login_switch(pid, labels, checked):
+    for node in nodes({pid}):
+        if (node.get_name() in labels and node.get_action_iface()
+                and node.get_state_set().contains(Atspi.StateType.CHECKED) == checked):
+            return node
+    return None
+
+
+def toggle_login(pid, labels, enabled):
+    switch = wait("Start at login switch", lambda: login_switch(pid, labels, not enabled))
+    if not switch.do_action(0):
+        raise RuntimeError("WebKit could not activate Start at login")
+    wait("Start at login switch state", lambda: login_switch(pid, labels, enabled))
+
+
+def verify_login(bus, pid, panel_pid, watcher, labels, titles, toggle_labels):
+    executable = Path(f"/proc/{pid}/exe").resolve(strict=True)
+    entry_path = Path(os.environ["XDG_CONFIG_HOME"]) / "autostart" / "Glance Bar.desktop"
+    toggle_login(pid, toggle_labels, True)
+    wait("registration under XDG_CONFIG_HOME", entry_path.is_file)
+    entry = Gio.DesktopAppInfo.new_from_filename(str(entry_path))
+    if not entry or entry.get_name() != "Glance Bar":
+        raise RuntimeError(f"Invalid autostart entry at {entry_path}")
+    print(f"Registered {entry_path.name}: Exec={entry.get_commandline()}", flush=True)
+    activate_menu(panel_pid, watcher, labels, "Quit")
+    wait("normal process to release its tray item", lambda: registered_item(bus) is None)
+
+    if not entry.launch([], None):
+        raise RuntimeError(f"GIO failed to launch the registered login entry: {entry_path}")
+    _, _, login_pid = wait("the login process to register its tray item", lambda: registered_item(bus))
+    try:
+        args = Path(f"/proc/{login_pid}/cmdline").read_bytes().rstrip(b"\0").split(b"\0")
+        if login_pid == pid or Path(f"/proc/{login_pid}/exe").resolve(strict=True) != executable or args[1:] != [b"--minimized"]:
+            raise RuntimeError(f"Login entry started an unexpected process: PID {login_pid}, arguments {args!r}")
+        until = time.monotonic() + 3
+        while time.monotonic() < until:
+            if visible_window(login_pid):
+                raise RuntimeError("The login process displayed the bar before recall")
+            os.kill(login_pid, 0)
+            time.sleep(0.1)
+        activate_menu(panel_pid, watcher, labels, "Show / Recall Status Center")
+        xid = wait("the hidden login process to recall its window", lambda: visible_window(login_pid))
+        wait("Resident after login recall", lambda: web_view(login_pid, False, titles))
+        activate_menu(panel_pid, watcher, labels, "Open Settings")
+        wait("Settings in the recalled login process", lambda: web_view(login_pid, True, titles))
+        toggle_login(login_pid, toggle_labels, False)
+        wait("removal of the autostart entry", lambda: not entry_path.exists())
+        if visible_window(login_pid) != xid:
+            raise RuntimeError("Disabling autostart changed the visible window")
+        print(f"Login PID {login_pid} stayed hidden, recalled XID {xid} with Resident, and removed registration in Settings.", flush=True)
+    finally:
+        if Path(f"/proc/{login_pid}/exe").resolve() == executable:
+            os.kill(login_pid, signal.SIGTERM)
+
+
 @contextmanager
 def restarted_panel(bus, pid, xid, panel_pid, watcher_pid):
     def name_query(method, name):
@@ -161,8 +225,11 @@ def restarted_panel(bus, pid, xid, panel_pid, watcher_pid):
 
 def main():
     pid, panel_pid = map(int, sys.argv[1:])
-    titles = {json.loads(path.read_text())["settings"]["panel"]["title"]
-              for path in (Path(__file__).resolve().parents[1] / "src/i18n").glob("*.json")}
+    locales = [json.loads(path.read_text()) for path in (Path(__file__).resolve().parents[1] / "src/i18n").glob("*.json")]
+    if not locales:
+        raise RuntimeError("Cannot locate the product locales beside the tray observer")
+    titles = {locale["settings"]["panel"]["title"] for locale in locales}
+    toggle_labels = {locale["settings"]["toggles"]["autostart"]["title"] for locale in locales}
     Atspi.set_timeout(1000, 2000)
     bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
     watcher = bus_pid(bus, "org.kde.StatusNotifierWatcher")
@@ -201,6 +268,7 @@ def main():
             wait(f"the WebKit view after {label}", lambda: web_view(pid, settings, titles))
             print(f"{label}: recalled PID {pid}, XID {xid}; WebKit Resident visible, Settings dialog={settings}.", flush=True)
 
+        verify_login(bus, pid, panel_pid, watcher, labels, titles, toggle_labels)
 
 
 if __name__ == "__main__":
