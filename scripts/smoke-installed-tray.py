@@ -1,5 +1,6 @@
 """Drive the installed app's native Xfce tray menu on a private X11 desktop."""
 import json
+import os
 import subprocess
 import sys
 import time
@@ -126,6 +127,22 @@ def main():
     wait("the initial WebKit Resident card", lambda: web_view(pid, False, titles))
     print(f"X11 {command('xfce4-panel', '--version').splitlines()[0]}: app PID {pid}, XID {xid}, "
           f"StatusNotifier host PID {watcher}, native menu {labels}", flush=True)
+    if os.environ.get("GLANCE_TEST_MISSING_SPACE") == "1":
+        if any("space" in line.split()[3:] for line in command("xmodmap", "-pke").splitlines()):
+            raise RuntimeError("The fallback test display still maps Space")
+        print("The product launched with no Space mapping; exercising its tray fallback.", flush=True)
+    else:
+        command("wmctrl", "-ic", hex(int(xid)))
+        wait("close-to-tray before desktop shortcut", lambda: not visible_window(pid))
+        command("xdotool", "key", "--clearmodifiers", "F8")
+        time.sleep(0.35)
+        if visible_window(pid):
+            raise RuntimeError("An unrelated key recalled the hidden window")
+        command("xdotool", "key", "--clearmodifiers", "Alt_L+Shift_L+space")
+        wait("the original PID and window after Alt+Shift+Space", lambda: visible_window(pid) == xid)
+        wait("WebKit Resident after keyboard recall", lambda: web_view(pid, False, titles))
+        print(f"Alt+Shift+Space recalled PID {pid}, XID {xid}, with the Resident card visible.", flush=True)
+
     for label, settings in [("Show / Recall Status Center", False), ("Open Settings", True)]:
         command("wmctrl", "-ic", hex(int(xid)))
         wait("close-to-tray", lambda: not visible_window(pid))
