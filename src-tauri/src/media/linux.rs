@@ -639,3 +639,7 @@ mod tests {
         assert!(cache.is_none());
     }
 }
+
+#[cfg(all(test, target_os = "linux", feature = "linux-mpris-validation"))]
+#[path = "linux/players_test.rs"]
+mod players_test;
