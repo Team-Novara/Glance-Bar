@@ -71,12 +71,9 @@ remain open. [Installed browser and startup results](CANDIDATE_FREEZE.md#freeze-
   limitations, are documented intentions without hardware evidence.
   **Pending evidence.**
 
-### 3.4 Media — Windows validation open
+### 3.4 Media — Windows transport availability
 
-- The GSMTC-based path exists with an explicit unavailable state and disabled
-  controls, but the required two-player Windows walkthrough (session
-  replacement, timeline edge cases, per-control verification — plan Days 8-9)
-  has not been run. **Pending evidence.**
+On the installed frozen RC1, Windows reported Pause available for a playing Chrome session and reported both skip actions unavailable. The player card still enabled Previous and Next. The post-RC1 fix tracks each action independently. Complete the two-player handoff and timeline checks on the target Windows configurations before release sign-off. [Installed Windows session](https://github.com/Team-Novara/Glance-Bar/actions/runs/46709192855/job/142863673282) · [Candidate verification](https://github.com/Team-Novara/Glance-Bar/pull/153) · [Per-action fix](https://github.com/Team-Novara/Glance-Bar/pull/155)
 
 ### 3.5 Developer states (npm / git / docker) — not implemented
 
