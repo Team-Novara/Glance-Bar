@@ -1,0 +1,36 @@
+name: Development Windows read-only Focus replay
+
+on:
+  push:
+    branches: ["platform-smoke/windows-readonly-focus/**"]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  readonly:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the development installer from PR 151
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46719688541
+          artifact-ids: 15526459742
+          merge-multiple: true
+          path: output/downloaded-candidate
+      - name: Observe Focus under the read-only QuietHours source
+        shell: pwsh
+        run: |
+          ./scripts/windows-installer-smoke.ps1 -CandidateCommit '5465a44663bedc22a3f7151c887cb76c6289eb5b' -InstallerName 'Glance Bar_1.0.0_x64-setup.exe' -InstallerSha256 'CDA797DEB7B94D24CCDB34263EB8DE3EF4D865D389EF0B9377AA714F746B8CAB' -FocusValidation
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: development-151-readonly-focus-${{ github.run_attempt }}
+          path: |
+            output/windows-installer-smoke.txt
+            output/windows-readonly-focus-desktop.json
+          if-no-files-found: warn
