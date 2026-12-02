@@ -1,6 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import i18n from "@/i18n";
 import { CLIPBOARD_CHANGED_EVENT } from "@/runtime/system/systemMonitorRuntime";
 
 import { DesktopPage } from "./DesktopPage";
@@ -47,4 +48,29 @@ it("refreshes the visible copy notice for five seconds after each new copy", asy
 
   unmount();
   expect(listeners.has(CLIPBOARD_CHANGED_EVENT)).toBe(false);
+});
+
+it("translates a visible notice without another copy or a new five-second deadline", async () => {
+  vi.useFakeTimers();
+  const previousLanguage = i18n.language;
+  await i18n.changeLanguage("en");
+  const page = render(<DesktopPage />);
+  try {
+    await act(async () => {
+      listeners.get(CLIPBOARD_CHANGED_EVENT)?.({ payload: { copiedAt: Date.now() } });
+    });
+    expect(screen.getByText("Copied")).toBeInTheDocument();
+    await act(async () => vi.advanceTimersByTimeAsync(3_000));
+    await act(async () => {
+      await i18n.changeLanguage("zh-CN");
+    });
+    expect(screen.getByText("已复制")).toBeInTheDocument();
+    expect(screen.queryByText("Copied")).not.toBeInTheDocument();
+    await act(async () => vi.advanceTimersByTimeAsync(2_000));
+    expect(screen.queryByText("已复制")).not.toBeInTheDocument();
+    expect(page.container.querySelector(".product-status-icon-resident")).toBeInTheDocument();
+  } finally {
+    page.unmount();
+    await i18n.changeLanguage(previousLanguage);
+  }
 });

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import type {
   DesktopStatusKind,
@@ -138,13 +139,15 @@ export function useDesktopStatusRuntime(
     return () => window.clearInterval(timer);
   }, [refreshProviderRecords]);
 
+  const { i18n } = useTranslation();
   const aggregatedStatus = useMemo(
     () =>
       aggregateDesktopStatusInput({
         hubState,
         availableKinds: DESKTOP_STATUS_TEMPLATE_ORDER,
       }),
-    [hubState],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- aggregation reads i18n when it builds card labels
+    [hubState, i18n.resolvedLanguage],
   );
 
   useEffect(() => {
