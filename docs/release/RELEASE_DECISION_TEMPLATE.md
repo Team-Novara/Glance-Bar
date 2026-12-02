@@ -39,11 +39,11 @@ Reference: [MVP_SCENARIO_MATRIX.md](../product/MVP_SCENARIO_MATRIX.md).
 Every Media (M1-M6), Downloads (D1-D6), and Focus (F1-F6) scenario must have a
 recorded result against the candidate commit.
 
-| Scenario group | Verified on hardware? | Evidence location |
+| Scenario group | Physical Windows verdict | Observed on the installed x64 RC1 on Windows Server 2022 |
 |---|---|---|
-| Media M1-M6 | Pending | Awaiting the installed Windows scenario run. |
-| Downloads D1-D6 (incl. Chrome/Edge/Firefox matrix) | Pending | Awaiting the installed Windows scenario run. |
-| Focus F1-F6 | Pending | Awaiting the installed Windows scenario run. |
+| Media M1–M6 | Pending | The card followed Chrome → Edge → Chrome, Pause and Play controlled Chrome, and Resident remained visible after both players exited. RC1 still offered Previous and Next when the player reported both unavailable. Physical playback and supported skips remain open. [Installed media job](https://github.com/Team-Novara/Glance-Bar/actions/runs/46711178092/job/142870758957) |
+| Downloads D1–D6 | Pending | Chrome, Edge and Firefox each produced two visible transfers. RC1 also launched with Firefox downloads already in progress. Cancelling both transfers in Chrome produced a neutral end and returned to Resident. An unreadable Downloads folder on RC1 still needs a result. [Browser and startup results](CANDIDATE_FREEZE.md#hosted-browser-download-check) · [Cancellation job](https://github.com/Team-Novara/Glance-Bar/actions/runs/46706145899/job/142852706283) |
+| Focus F1–F6 | Pending | Setting the controlled QuietHours value displayed Focus. Stop cleared that value, a completion card appeared, and Resident returned 8.273 seconds after completion was first observed. Verify the mapping from Windows Settings on physical Windows 10 and 11. [Installed Focus job](https://github.com/Team-Novara/Glance-Bar/actions/runs/46718737534/job/142897957594) |
 
 ### 3.2 Shell verification
 
@@ -65,7 +65,9 @@ persistence, and uninstall.
 
 ### 3.3 Workday soak (Gate C evidence)
 
-No six-hour Windows soak has been recorded for this candidate. Use the installed build during ordinary work and record the following observations.
+The frozen installer completed a two-hour hosted session on Windows Server 2022. Across 26 samples and 7,200.41 seconds, the same process and window remained available. Chrome completed two transfers at the start and two at the midpoint. Each time the card returned to Resident after a neutral ending. Uninstall completed with the app running. The receipt includes cumulative host CPU time and host and WebView2 memory samples. [Hosted run](https://github.com/Team-Novara/Glance-Bar/actions/runs/46720681545/job/142904938774) · [Timed samples and installer identity](https://github.com/Team-Novara/Glance-Bar/actions/runs/46720681545/artifacts/15537918359)
+
+The six-hour physical workday remains open. Use the frozen installer during ordinary work and record those observations here.
 
 | Field | Value |
 |---|---|
