@@ -20,7 +20,7 @@ if [[ ${MAC_DOWNLOADS_VALIDATION:-0} == 1 ]]; then
   swift "$(dirname "$0")/observe-installed-macos-app.swift" "$app" --downloads
 else
   swift "$(dirname "$0")/observe-installed-macos-app.swift" "$app"
-  swift "$(dirname "$0")/observe-installed-macos-app.swift" "$app" --position
+  bash "$(dirname "$0")/verify-installed-macos-position.sh" "$app"
 fi
 rm -rf "$installed"
 trap - EXIT
