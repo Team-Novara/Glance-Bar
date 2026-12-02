@@ -1,0 +1,47 @@
+name: Verify strict installed position checks and Dock cleanup
+on:
+  push:
+    branches: [qa/macos-stable-area-final]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  sample:
+    runs-on: macos-26
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the existing Apple Silicon distribution
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15534429676/zip" > "$RUNNER_TEMP/package.zip"
+          printf '%s  %s\n' 1860553fb0f24cda8269c7bd4b083a1f7ec17bf2369da26919fdb49700d2240b "$RUNNER_TEMP/package.zip" | shasum -a 256 --check
+          unzip -q "$RUNNER_TEMP/package.zip" -d "$RUNNER_TEMP/work-area"
+          cd "$RUNNER_TEMP/work-area"
+          test "$(cat commit.txt)" = 9bdb70f19e838dc7fdc22b91007601eba68f8ec3
+          test "$(cat filename.txt)" = Glance-Bar-arm64.app.zip
+          shasum -a 256 --check SHA256SUMS
+      - name: Repeat exact strict package position checks and verify Dock cleanup
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcrun swiftc -typecheck scripts/observe-installed-macos-app.swift
+          mkdir -p "$HOME/Applications"
+          parent=$(mktemp -d "$HOME/Applications/glance-position-validation.XXXXXX")
+          trap 'rm -rf "$parent"' EXIT
+          ditto -x -k "$RUNNER_TEMP/work-area/Glance-Bar-arm64.app.zip" "$parent"
+          app="$parent/Glance Bar.app"
+          codesign --verify --strict "$app"
+          original=$(defaults read-type com.apple.dock tilesize 2>/dev/null || true)
+          value=$(defaults read com.apple.dock tilesize 2>/dev/null || true)
+          for pass in 1 2; do
+            echo "Strict position check $pass"
+            bash scripts/verify-installed-macos-position.sh "$app"
+            test "$(defaults read-type com.apple.dock tilesize 2>/dev/null || true)" = "$original"
+            test "$(defaults read com.apple.dock tilesize 2>/dev/null || true)" = "$value"
+          done
+          echo "Restored original Dock preference after both trials."
