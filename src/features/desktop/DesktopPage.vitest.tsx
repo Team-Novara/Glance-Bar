@@ -210,6 +210,30 @@ it("keeps read-only media visible without transport buttons on the initial read 
   expect(card.getByRole("paragraph")).toHaveTextContent("Second artist");
   expect(card.queryByRole("button")).not.toBeInTheDocument();
 
+  await act(async () => {
+    await i18n.changeLanguage("zh-CN");
+  });
+  try {
+    act(() =>
+      publish({
+        ...wire,
+        playbackStatus: "paused",
+        title: "Second track",
+        artist: "Second artist",
+      }),
+    );
+    expect(card.getByText("Second track")).toBeInTheDocument();
+    expect(card.getByText("已暂停")).toBeInTheDocument();
+    expect(card.getByRole("paragraph")).toHaveTextContent("Second artist");
+    expect(card.queryByRole("button")).not.toBeInTheDocument();
+    act(() => publish({ ...wire, playbackStatus: "paused", title: "", artist: "" }));
+    expect(container.querySelector(".product-status-state-copy strong")).toHaveTextContent("媒体");
+  } finally {
+    await act(async () => {
+      await i18n.changeLanguage("en");
+    });
+  }
+
   // Windows builds predating the transport fact already supported all three actions.
   act(() => publish({ ...wire, title: "Legacy session", controllable: undefined }));
   expect(card.getByRole("button", { name: "Pause" })).toBeEnabled();

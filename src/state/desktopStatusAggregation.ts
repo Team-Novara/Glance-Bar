@@ -78,6 +78,9 @@ function snapshotRealMediaState(
         ? "available"
         : "provider-failed";
   const mediaAvailable = mediaCode === "available";
+  const isPlaying = payload.playbackStatus === "playing";
+  const observedTitle =
+    isPlaying || payload.playbackStatus === "paused" ? payload.title : undefined;
   const hasTimeline =
     payload.positionMs !== undefined && payload.durationMs !== undefined && payload.durationMs > 0;
   const timeLabel = hasTimeline
@@ -88,11 +91,8 @@ function snapshotRealMediaState(
 
   return {
     kind: "media",
-    title:
-      payload.playbackStatus === "playing"
-        ? payload.title || i18n.t("aggregation.nowPlaying")
-        : "Media",
-    subtitle: payload.playbackStatus === "playing" ? "Playing" : "Paused",
+    title: observedTitle || i18n.t(isPlaying ? "aggregation.nowPlaying" : "template.media.label"),
+    subtitle: i18n.t(isPlaying ? "media.playing" : "media.paused"),
     source: "system",
     artist: payload.artist ?? "",
     timeLabel,
