@@ -60,11 +60,12 @@ func requireWindow(_ app: NSRunningApplication, visible: Bool) async throws {
 }
 
 @MainActor
-func openBundle(_ bundle: URL, newInstance: Bool, login: Bool = false) async throws -> NSRunningApplication {
+func openBundle(_ bundle: URL, newInstance: Bool, login: Bool = false, profile: URL? = nil) async throws -> NSRunningApplication {
     let configuration = NSWorkspace.OpenConfiguration()
     configuration.createsNewApplicationInstance = newInstance
     configuration.activates = !login
     configuration.arguments = login ? ["--minimized"] : []
+    if let profile = profile { configuration.environment = ["HOME": profile.path] }
     let app: NSRunningApplication = try await withCheckedThrowingContinuation { continuation in
         NSWorkspace.shared.openApplication(at: bundle, configuration: configuration) { launched, error in
             if let launched = launched {
@@ -207,8 +208,83 @@ func validate(_ bundle: URL, login: Bool, downloads: Bool = false) async throws 
     try await terminate(app, executable: executable)
 }
 
+// WindowServer reports top-left-origin points. AppKit reports bottom-left-origin
+// points. Compare both independently of the application's physical-pixel math.
+@MainActor
+func verifyRecoveredPosition(_ app: NSRunningApplication, screen: NSScreen, preferences: URL) throws {
+    let visible = screen.visibleFrame
+    let area = CGRect(x: visible.minX, y: screen.frame.maxY - visible.maxY,
+                      width: visible.width, height: visible.height)
+    let bars = windows(of: app.processIdentifier).filter(isCompactBar).compactMap(bounds)
+    guard bars.count == 1, let bar = bars.first else { throw SmokeFailure("Expected one visible compact bar.") }
+    log("Observed compact bar \(bar) in single-display work area \(area) at scale \(screen.backingScaleFactor).")
+    guard area.insetBy(dx: -0.5, dy: -0.5).contains(bar),
+          abs(bar.minY - (area.minY + 144)) <= 1,
+          area.maxX - bar.maxX <= 10 else {
+        throw SmokeFailure("The entire bar did not recover at the saved vertical offset and current trailing edge.")
+    }
+    let raw = try Data(contentsOf: preferences)
+    let document = try JSONSerialization.jsonObject(with: raw) as? [String: Any]
+    guard document?["language"] as? String == "en", document?["lockPosition"] as? Bool == true,
+          let saved = document?["windowPosition"] as? [String: Int] else {
+        throw SmokeFailure("Lost unrelated preferences while recovering the bar.")
+    }
+    let scale = screen.backingScaleFactor
+    let expected = ["x": bar.minX, "y": bar.minY, "workAreaX": area.minX,
+                    "workAreaY": area.minY, "workAreaWidth": area.width, "workAreaHeight": area.height]
+    for key in expected.keys.sorted() {
+        let wanted = Int((expected[key]! * scale).rounded())
+        guard let value = saved[key], abs(value - wanted) <= 1 else {
+            throw SmokeFailure("Saved \(key)=\(String(describing: saved[key])) differs from observed \(wanted) physical pixels.")
+        }
+    }
+    guard saved["scaleFactorMilli"] == Int((scale * 1000).rounded()) else {
+        throw SmokeFailure("Saved display scale differs from the current screen.")
+    }
+}
+
+@MainActor
+func validatePositionRecovery(_ bundle: URL) async throws {
+    guard NSScreen.screens.count == 1, let screen = NSScreen.screens.first,
+          let executable = Bundle(url: bundle)?.executableURL?.resolvingSymlinksInPath() else {
+        throw SmokeFailure("This installed position scenario requires one connected display and a verified bundle.")
+    }
+    let files = FileManager.default
+    let profile = files.temporaryDirectory.appendingPathComponent("glance-position-" + UUID().uuidString, isDirectory: true)
+    let config = profile.appendingPathComponent("Library/Application Support/com.glance.bar", isDirectory: true)
+    try files.createDirectory(at: config, withIntermediateDirectories: true)
+    defer { try? files.removeItem(at: profile) }
+    let preferences = config.appendingPathComponent("status-center-preferences.json")
+    // A valid position on a larger, detached display with a distinct vertical
+    // offset. On the current display only the horizontal coordinate must clamp.
+    let seed: [String: Any] = ["alwaysFloat": false, "avoidFullscreen": false, "lockPosition": true,
+        "language": "en", "windowPosition": ["x": 34200, "y": 20144, "workAreaX": 30000,
+        "workAreaY": 20000, "workAreaWidth": 5000, "workAreaHeight": 3000, "scaleFactorMilli": 1000]]
+    try JSONSerialization.data(withJSONObject: seed).write(to: preferences)
+    for login in [false, true] {
+        let app = try await openBundle(bundle, newInstance: true, login: login, profile: profile)
+        do {
+            try await requireWindow(app, visible: !login)
+            if login { try await verifyFinderRecall(app, bundle: bundle) }
+            try verifyRecoveredPosition(app, screen: screen, preferences: preferences)
+            log(login ? "Reopened the hidden relaunch in the same process at its saved current-display position."
+                      : "Recovered the entire installed bar and persisted its observed current-display position.")
+        } catch let failure {
+            log("Position observation failed: " + failure.localizedDescription)
+            do { try await terminate(app, executable: executable) }
+            catch { log("Cleanup also failed: " + error.localizedDescription) }
+            throw failure
+        }
+        try await terminate(app, executable: executable)
+    }
+}
+
 let bundle = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true).resolvingSymlinksInPath()
 do {
+    if CommandLine.arguments.dropFirst(2).first == "--position" {
+        try await validatePositionRecovery(bundle)
+        exit(0)
+    }
     let downloads = CommandLine.arguments.dropFirst(2).first == "--downloads"
     try await validate(bundle, login: false, downloads: downloads)
     if !downloads { try await validate(bundle, login: true) }

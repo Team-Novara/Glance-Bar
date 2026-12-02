@@ -31,6 +31,7 @@ fn unsupported_status(checked_at: u64) -> MediaSessionStatus {
     MediaSessionStatus {
         available: false,
         controllable: false,
+        supported_actions: None,
         playback_status: "unsupported",
         progress: 0,
         position_ms: None,
@@ -236,6 +237,7 @@ mod mpris {
         MediaSessionStatus {
             available,
             controllable: false,
+            supported_actions: None,
             playback_status,
             progress: 0,
             position_ms: None,
@@ -370,6 +372,7 @@ mod mpris {
         MediaSessionStatus {
             available: true,
             controllable: false,
+            supported_actions: None,
             playback_status: label,
             progress: compute_progress(position_ms, duration_ms),
             position_ms,

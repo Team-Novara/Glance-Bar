@@ -217,7 +217,7 @@ describe("createRealDownloadProvider", () => {
       // emits nothing in these lifecycle-only tests.
       stubTauriDownloadState(
         makeDownloadInvoke(
-          makeDownloadingState({ status: "idle", activeDownloads: 0, progress: 0 }),
+          makeDownloadingState({ status: "idle", activeDownloads: 0, checkedAt: 1 }),
         ),
       );
     });
@@ -306,7 +306,7 @@ describe("createRealDownloadProvider", () => {
       captureListen();
       stubTauriDownloadState(
         makeDownloadInvoke(
-          makeDownloadingState({ status: "idle", activeDownloads: 0, progress: 0 }),
+          makeDownloadingState({ status: "idle", activeDownloads: 0, checkedAt: 1 }),
         ),
       );
       const provider = createRealDownloadProvider();
@@ -325,7 +325,6 @@ describe("createRealDownloadProvider", () => {
           makeDownloadingState({
             status: "idle",
             activeDownloads: 0,
-            progress: 0,
             code: "unsupported",
           }),
         ),
@@ -350,7 +349,7 @@ describe("createRealDownloadProvider", () => {
       await flushMicrotasks();
 
       expect(events).toHaveLength(0);
-      expect(provider.status().health).toBe("Healthy");
+      expect(provider.status().health).toBe("Degraded");
     });
 
     it("does not emit when the native payload is malformed", async () => {
@@ -362,6 +361,7 @@ describe("createRealDownloadProvider", () => {
       await flushMicrotasks();
 
       expect(events).toHaveLength(0);
+      expect(provider.status().health).toBe("Degraded");
     });
 
     it("does not let a delayed initial snapshot overwrite a newer terminal event", async () => {
@@ -402,7 +402,7 @@ describe("createRealDownloadProvider", () => {
       // registers. Initial fetch returns idle so it emits nothing here.
       stubTauriDownloadState(
         makeDownloadInvoke(
-          makeDownloadingState({ status: "idle", activeDownloads: 0, progress: 0 }),
+          makeDownloadingState({ status: "idle", activeDownloads: 0, checkedAt: 0 }),
         ),
       );
     });
@@ -609,7 +609,7 @@ describe("createRealDownloadProvider", () => {
       // registration path is exercised.
       stubTauriDownloadState(
         makeDownloadInvoke(
-          makeDownloadingState({ status: "idle", activeDownloads: 0, progress: 0 }),
+          makeDownloadingState({ status: "idle", activeDownloads: 0, checkedAt: 1 }),
         ),
       );
     });
@@ -626,9 +626,48 @@ describe("createRealDownloadProvider", () => {
       expect(provider.status().lifecycle).toBe("Publishing");
     });
 
-    it("stays Healthy when the native listener registers successfully", async () => {
+    it("reports denied reads and recovers after a successful idle observation", async () => {
+      const listener = captureListen();
+      const provider = createRealDownloadProvider();
+      provider.start();
+      await flushMicrotasks();
+
+      listener.fire(
+        makeDownloadingState({
+          checkedAt: 2,
+          status: "error",
+          code: "permission-denied",
+          activeDownloads: 0,
+        }),
+      );
+      expect(provider.status()).toEqual({ lifecycle: "Publishing", health: "Degraded" });
+
+      listener.fire(makeDownloadingState({ checkedAt: 3, status: "idle", activeDownloads: 0 }));
+      expect(provider.status().health).toBe("Healthy");
+      provider.stop();
+    });
+
+    it("keeps a live observation healthy when an older startup read fails", async () => {
+      const listener = captureListen();
+      let finish!: (value: unknown) => void;
+      stubTauriDownloadState(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+      const provider = createRealDownloadProvider();
+      provider.start();
+      await flushMicrotasks();
+      listener.fire(makeDownloadingState());
+      finish(undefined);
+      await flushMicrotasks();
+      expect(provider.status().health).toBe("Healthy");
+      provider.stop();
+    });
+
+    it("stays Healthy when the listener and initial read succeed", async () => {
       captureListen();
-      stubTauriDownloadState(undefined);
       const provider = createRealDownloadProvider();
       provider.start();
       await flushMicrotasks();

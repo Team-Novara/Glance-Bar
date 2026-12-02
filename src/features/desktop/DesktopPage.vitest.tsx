@@ -223,6 +223,51 @@ it("keeps read-only media visible without transport buttons on the initial read 
   unmount();
 });
 
+it("updates individual native media controls on the initial observation and player changes", async () => {
+  vi.useFakeTimers();
+  const wire = {
+    available: true,
+    controllable: true,
+    playbackStatus: "playing",
+    progress: 50,
+    code: "available",
+    title: "Browser track",
+    artist: "Browser artist",
+    checkedAt: Date.now(),
+    supportedActions: { play: false, pause: true, previous: false, next: false },
+  };
+  const load = tauri.loadTauriMediaSessionStatus;
+  vi.spyOn(tauri, "loadTauriMediaSessionStatus").mockImplementation(() =>
+    load({ invoke: async () => wire }),
+  );
+  const subscription = vi.spyOn(monitor, "onMediaSessionChanged").mockResolvedValue(() => {});
+  const { container, unmount } = render(<DesktopPage />);
+  const card = within(container.querySelector(".product-status-center")!);
+  await act(async () => {});
+  expect(card.getByText("Browser track")).toBeInTheDocument();
+  expect(card.getByRole("button", { name: "Pause" })).toBeEnabled();
+  expect(card.queryByRole("button", { name: /previous|next|play/i })).not.toBeInTheDocument();
+
+  const caps = { play: true, pause: false, previous: false, next: true };
+  const paused = monitor.parseMediaSessionChangedPayload({
+    ...wire,
+    playbackStatus: "paused",
+    supportedActions: caps,
+  });
+  expect(paused).toBeDefined();
+  act(() => subscription.mock.calls[0]![0](paused!));
+  expect(card.getByRole("button", { name: "Play" })).toBeEnabled();
+  expect(card.getByRole("button", { name: "Next" })).toBeEnabled();
+  expect(card.queryByRole("button", { name: /pause|previous/i })).not.toBeInTheDocument();
+
+  for (const incorrect of [null, { ...caps, previous: "true" }, { play: true }]) {
+    const bad = { ...wire, supportedActions: incorrect };
+    expect(monitor.parseMediaSessionChangedPayload(bad)).toBeUndefined();
+    expect((await load({ invoke: async () => bad })).ok).toBe(false);
+  }
+  unmount();
+});
+
 it("displays native read-only focus, observed completion, and withdrawal without timer or actions", async () => {
   vi.useFakeTimers();
   vi.spyOn(monitor, "getFocusAssistMonitorSupport").mockReturnValue("preflight");

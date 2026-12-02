@@ -14,8 +14,8 @@ export function ClipboardStatusTemplate({ state }: ClipboardStatusTemplateProps)
   const copy = getDesktopStatusTemplateChromeCopy();
   return (
     <>
-      <div className="product-status-icon product-status-icon-clipboard" aria-hidden="true">
-        <Clipboard size={20} strokeWidth={2.2} />
+      <div className="product-status-icon product-status-icon-clipboard">
+        <Clipboard size={20} strokeWidth={2.2} aria-hidden="true" />
         <GuestSourceHealthIndicator sourceHealth={state.sourceHealth} />
       </div>
       <DesktopStatusTemplateFrame
