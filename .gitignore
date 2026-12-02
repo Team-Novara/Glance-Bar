@@ -6,6 +6,7 @@ dist
 Thumbs.db
 .vite
 .cache
+__pycache__/
 .codegraph/
 /.cxworkflow/
 .nezha/
