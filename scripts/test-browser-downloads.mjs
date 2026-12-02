@@ -191,6 +191,25 @@ try {
         observation.activeDownloads === active &&
         observation.code === code
       ) {
+        if (command === "next" && mac && process.env.GLANCE_MAC_CARD_OBSERVER) {
+          const card =
+            status === "active"
+              ? active === 2
+                ? "two"
+                : "one"
+              : status === "ended_unknown"
+                ? "ended"
+                : status === "idle"
+                  ? "resident"
+                  : undefined;
+          assert.ok(card, "Unexpected state for the installed Mac card");
+          const { stdout } = await promisify(execFile)(
+            process.env.GLANCE_MAC_CARD_OBSERVER,
+            [process.env.GLANCE_MAC_INSTALLED_PID, process.env.GLANCE_MAC_INSTALLED_BUNDLE, card],
+            { timeout: 35_000 },
+          );
+          console.log(stdout.trim());
+        }
         console.log(`${command}: ${status} (${active}), ${code}`);
         return;
       }
@@ -275,6 +294,7 @@ try {
   await expect("active", 1);
   streams.get("recovery").end(block);
   await expect("ended_unknown", 0);
+  if (mac && process.env.GLANCE_MAC_CARD_OBSERVER) await expect("idle", 0);
   // The fully written file is independent ground truth for successful completion.
   // Even in this case the directory observer must report an unknown outcome.
   assert.equal((await stat(join(target, `${prefix}-recovery.bin`))).size, block.length * 2);
