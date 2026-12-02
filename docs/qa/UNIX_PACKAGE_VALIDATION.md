@@ -15,6 +15,17 @@ The `smoke-<target>-<commit>-attempt<N>` artifact contains the installer and win
 
 On a hosted single-display desktop, the package smoke gives only the validation process a temporary preferences profile. It seeds a position on a disconnected, larger display and launches the signed, installed app. The check compares the entire compact bar from WindowServer with the current AppKit work area, verifies the saved physical coordinates and scale, and repeats after a hidden cold launch and Finder recall. Physical display removal while running and mixed-DPI displays still require a hardware session.
 
+## Linux clipboard notices
+
+Ubuntu 24.04 x64 installed the existing standard Debian package for `e0f4099a53a24b410a11d5ef317a809635aabb2e` with APT. Its SHA-256 was `8ebafcad2e71c7c91a57c3013c22275af710a12d6b808bbf82d9a541c3cd2f5b`. The test confirmed that dpkg owned `/usr/bin/glance-bar` and launched that executable on a private X11 display with WebKitGTK 2.52.6 and a GTK clipboard owner. Existing text at startup showed no notice. Two different copies displayed and renewed Copied. Recopying identical text stayed silent, and the renewed notice returned to Resident after 5.080 seconds. Clearing the clipboard stayed silent, and copying the same text after the clear emitted a third notice. A subsequent bitmap produced no additional event. Each event carried only the integer `copiedAt`. The private fixture marker was absent from sampled WebKit text and from the sampled `aria-label`, `title`, `alt` and `value` attributes. The runner purged the package afterwards. [Standard package](https://github.com/Team-Novara/Glance-Bar/actions/runs/46717019443/artifacts/15524537063) · [Installed Ubuntu run](https://github.com/Team-Novara/Glance-Bar/actions/runs/46819448113/job/143249211584)
+
+To repeat the check on an Ubuntu X11 test machine with the standard package installed, run the following from the checkout. The script creates a temporary user profile, Xvfb display and session bus. Native Wayland and the clipboard write command require separate checks.
+
+```sh
+sudo apt-get install webkit2gtk-driver xvfb xauth dbus-x11 python3-gi gir1.2-gtk-3.0
+/usr/bin/python3 scripts/smoke-linux-clipboard.py /usr/bin/glance-bar
+```
+
 ## Linux tray recall
 
 The standard package job starts a single Status Tray plug-in in an isolated Xfce panel. On the private session bus it checks that the registered StatusNotifier item belongs to the installed product process and reads its exported menu order. After each window-manager close, the test locates the visible tray button through AT-SPI or its single XEmbed plug-in, right-clicks it and navigates the panel’s native GTK popup with the keyboard. WebKit must display the Resident metrics after **Show / Recall Status Center** and the Settings dialog after **Open Settings**. The smoke log records the Xfce version, PID and X11 window ID. [Tray observer](../../scripts/smoke-installed-tray.py)
