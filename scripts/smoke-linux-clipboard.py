@@ -19,7 +19,7 @@ from urllib.request import Request, urlopen
 def clipboard_owner(commands):
     import gi
     gi.require_version("Gtk", "3.0")
-    from gi.repository import Gdk, GLib, Gtk
+    from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
 
     clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
     prefix = "glance-private-copy-" + secrets.token_hex(16)
@@ -31,6 +31,10 @@ def clipboard_owner(commands):
             suffix = commands.recv()
             if suffix is None:
                 clipboard.clear()
+            elif suffix == "bitmap":
+                image = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, False, 8, 4, 4)
+                image.fill(0x665544ff)
+                clipboard.set_image(image)
             else:
                 clipboard.set_text(prefix + suffix, -1)
             commands.send(True)
@@ -75,8 +79,12 @@ def observe(binary, driver_path):
         # Keep fixture bytes in the private selection. Return only bounded facts to the test.
         state = execute("""
             const text = document.body.innerText;
+            const marker = "glance-private-copy-";
+            const attributes = ["aria-label", "title", "alt", "value"];
+            const leak = text.includes(marker) || Array.from(document.querySelectorAll("*")).some(
+              el => attributes.some(name => el.getAttribute(name)?.includes(marker)));
             return { resident: text.includes("CPU") && /Memory|内存/.test(text),
-              copied: /Copied|已复制/.test(text), leak: text.includes("glance-private-copy-"),
+              copied: /Copied|已复制/.test(text), leak,
               events: window.clipboardSmokeEvents };
         """)
         assert not state["leak"], "Fixture text appeared in the product UI"
@@ -141,7 +149,9 @@ def observe(binary, driver_path):
         copy("b")
         third = wait_for("one new notice after the observed clear", lambda: copied(3))
         assert third > second
-        print(f"PASS: baseline and clear silent; identical copy quiet; renewal survived the original "
+        copy("bitmap")
+        quiet(3, 1.2)
+        print(f"PASS: baseline, clear and bitmap silent; identical copy quiet; renewal survived the original "
               f"deadline and expired in {elapsed:.3f}s. Recopy after clear emitted a third timestamp. "
               "All three native payloads contained only copiedAt; no fixture text appeared in the sampled UI.")
     finally:
