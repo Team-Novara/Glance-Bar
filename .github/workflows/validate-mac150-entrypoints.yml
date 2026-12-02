@@ -1,0 +1,21 @@
+name: Verify Mac package entrypoints after reconciliation
+on:
+  push:
+    branches: [qa/mac150-final-check]
+permissions:
+  contents: read
+jobs:
+  native-entrypoints:
+    runs-on: macos-26
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3cced5835f6b8ac92d95004fb10ea6317c79a75d
+      - name: Typecheck the installed app and its AX observer on Apple Silicon
+        run: |
+          test "$(git rev-parse HEAD)" = 3cced5835f6b8ac92d95004fb10ea6317c79a75d
+          test "$(uname -m)" = arm64
+          bash -n scripts/smoke-package-macOS.sh
+          xcrun swiftc -typecheck scripts/observe-installed-macos-app.swift
+          xcrun swiftc -parse-as-library -typecheck scripts/observe-macos-download-card.swift
