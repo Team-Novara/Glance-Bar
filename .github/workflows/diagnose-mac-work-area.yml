@@ -37,9 +37,33 @@ jobs:
           app="$parent/Glance Bar.app"
           codesign --verify --strict "$app"
           swiftc scripts/observe-installed-macos-app.swift -o "$RUNNER_TEMP/observe-position"
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          prior=$(defaults read com.apple.dock tilesize 2>/dev/null || true)
+          restore() {
+            if [[ -n "$prior" ]]; then
+              defaults write com.apple.dock tilesize -int "$prior"
+            else
+              defaults delete com.apple.dock tilesize || true
+            fi
+            killall -u "$(id -un)" Dock || true
+            rm -rf "$parent"
+          }
+          trap restore EXIT
+          defaults write com.apple.dock tilesize -int 24
+          killall -u "$(id -un)" Dock
+          sleep 3
           failed=0
           for pass in 1 2 3; do
             echo "Installed saved work-area observation $pass"
-            "$RUNNER_TEMP/observe-position" "$app" --position || failed=1
+            "$RUNNER_TEMP/observe-position" "$app" --position 2>&1 | tee -a "$RUNNER_TEMP/position-observations" || failed=1
           done
+          python3 - "$RUNNER_TEMP/position-observations" <<'PYTHON'
+          import pathlib, re, sys
+          text = pathlib.Path(sys.argv[1]).read_text()
+          frames = set(re.findall(r'Work-area sample external=(\([^)]*\))', text))
+          print("Distinct independent AppKit work areas during all three trials:", frames)
+          assert len(frames) == 1
+          assert text.count("Recovered the entire installed bar") == 3
+          assert text.count("Reopened the hidden relaunch in the same process") == 3
+          PYTHON
           exit "$failed"
