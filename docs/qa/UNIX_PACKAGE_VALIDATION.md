@@ -13,7 +13,7 @@ The `smoke-<target>-<commit>-attempt<N>` artifact contains the installer and win
 
 ## macOS saved-position recovery
 
-On a hosted single-display desktop, the package smoke gives only the validation process a temporary preferences profile. It seeds a position on a disconnected, larger display and launches the signed, installed app. The check compares the entire compact bar from WindowServer with the current AppKit work area, verifies the saved physical coordinates and scale, and repeats after a hidden cold launch and Finder recall. Physical display removal while running and mixed-DPI displays still require a hardware session.
+On a hosted single-display desktop, the package smoke gives only the validation process a temporary preferences profile. It seeds a position on a disconnected, larger display and launches the signed, installed app. The check compares the entire compact bar from WindowServer with the current AppKit work area, verifies the saved physical coordinates and scale, and repeats after a hidden cold launch and Finder recall. On the disposable GitHub desktop, the position check fixes the Dock tile size temporarily and samples the full AppKit work area and scale in fresh processes throughout the launch and recall. A changed sample fails the check. The original Dock preference is restored afterwards. Physical display removal while running and mixed-DPI displays still require a hardware session.
 
 ## Linux tray recall
 
