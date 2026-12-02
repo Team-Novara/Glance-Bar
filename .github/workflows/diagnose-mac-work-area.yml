@@ -1,0 +1,45 @@
+name: Diagnose the installed Mac work area across hidden launch
+on:
+  push:
+    branches: [qa/macos-work-area-timing]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  sample:
+    runs-on: macos-26
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the existing Apple Silicon distribution
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15534429676/zip" > "$RUNNER_TEMP/package.zip"
+          printf '%s  %s\n' 1860553fb0f24cda8269c7bd4b083a1f7ec17bf2369da26919fdb49700d2240b "$RUNNER_TEMP/package.zip" | shasum -a 256 --check
+          unzip -q "$RUNNER_TEMP/package.zip" -d "$RUNNER_TEMP/work-area"
+          cd "$RUNNER_TEMP/work-area"
+          test "$(cat commit.txt)" = 9bdb70f19e838dc7fdc22b91007601eba68f8ec3
+          test "$(cat filename.txt)" = Glance-Bar-arm64.app.zip
+          shasum -a 256 --check SHA256SUMS
+      - name: Record native display and persistence timing without changing acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcrun swiftc -typecheck scripts/observe-installed-macos-app.swift
+          mkdir -p "$HOME/Applications"
+          parent=$(mktemp -d "$HOME/Applications/glance-position-validation.XXXXXX")
+          trap 'rm -rf "$parent"' EXIT
+          ditto -x -k "$RUNNER_TEMP/work-area/Glance-Bar-arm64.app.zip" "$parent"
+          app="$parent/Glance Bar.app"
+          codesign --verify --strict "$app"
+          swiftc scripts/observe-installed-macos-app.swift -o "$RUNNER_TEMP/observe-position"
+          failed=0
+          for pass in 1 2 3; do
+            echo "Installed saved work-area observation $pass"
+            "$RUNNER_TEMP/observe-position" "$app" --position || failed=1
+          done
+          exit "$failed"

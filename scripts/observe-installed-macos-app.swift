@@ -226,6 +226,27 @@ func verifyRecoveredPosition(_ app: NSRunningApplication, screen: NSScreen, pref
     }
 }
 
+// Sample the same retained NSScreen used by the verifier as well as a fresh
+// AppKit lookup. Emit bounded numeric display facts only when they change.
+@MainActor
+func traceWorkArea(_ retained: NSScreen, preferences: URL) async {
+    var previous = ""
+    while !Task.isCancelled {
+        let document = (try? Data(contentsOf: preferences)).flatMap {
+            (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any]
+        }
+        let position = document?["windowPosition"] as? [String: Int]
+        let fresh = NSScreen.screens.first
+        let windowList = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        let dock = windowList.filter { ($0[kCGWindowOwnerName as String] as? String) == "Dock" }
+            .compactMap(bounds).filter { $0.width > 12 && $0.height > 12 && $0.height < 250 && $0.width < 2000 }
+            .prefix(6).map { String(describing: $0) }.joined(separator: ",")
+        let sample = "retained=\(retained.visibleFrame) fresh=\(String(describing: fresh?.visibleFrame)) savedHeight=\(position?["workAreaHeight"] ?? -1) savedY=\(position?["y"] ?? -1) dock=\(dock)"
+        if sample != previous { log("Work-area sample " + sample); previous = sample }
+        do { try await Task.sleep(nanoseconds: 50_000_000) } catch { break }
+    }
+}
+
 @MainActor
 func validatePositionRecovery(_ bundle: URL) async throws {
     guard NSScreen.screens.count == 1, let screen = NSScreen.screens.first,
@@ -244,11 +265,18 @@ func validatePositionRecovery(_ bundle: URL) async throws {
         "language": "en", "windowPosition": ["x": 34200, "y": 20144, "workAreaX": 30000,
         "workAreaY": 20000, "workAreaWidth": 5000, "workAreaHeight": 3000, "scaleFactorMilli": 1000]]
     try JSONSerialization.data(withJSONObject: seed).write(to: preferences)
+    let trace = Task { @MainActor in await traceWorkArea(screen, preferences: preferences) }
+    defer { trace.cancel() }
     for login in [false, true] {
+        log("Work-area phase: beginning login=\(login)")
         let app = try await openBundle(bundle, newInstance: true, login: login, profile: profile)
         do {
             try await requireWindow(app, visible: !login)
-            if login { try await verifyFinderRecall(app, bundle: bundle) }
+            if login {
+                log("Work-area phase: hidden launch complete, issuing Finder reopen")
+                try await verifyFinderRecall(app, bundle: bundle)
+            }
+            log("Work-area phase: final visible window before metadata comparison")
             try verifyRecoveredPosition(app, screen: screen, preferences: preferences)
             log(login ? "Reopened the hidden relaunch in the same process at its saved current-display position."
                       : "Recovered the entire installed bar and persisted its observed current-display position.")
