@@ -226,6 +226,20 @@ func verifyRecoveredPosition(_ app: NSRunningApplication, screen: NSScreen, pref
     }
 }
 
+func freshProcessFrame() -> String {
+    let child = Process()
+    child.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
+    child.arguments = ["--fresh-frame"]
+    let output = Pipe()
+    child.standardOutput = output
+    do {
+        try child.run()
+        child.waitUntilExit()
+        let bytes = output.fileHandleForReading.readDataToEndOfFile()
+        return String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    } catch { return "unavailable" }
+}
+
 // Sample the same retained NSScreen used by the verifier as well as a fresh
 // AppKit lookup. Emit bounded numeric display facts only when they change.
 @MainActor
@@ -241,9 +255,9 @@ func traceWorkArea(_ retained: NSScreen, preferences: URL) async {
         let dock = windowList.filter { ($0[kCGWindowOwnerName as String] as? String) == "Dock" }
             .compactMap(bounds).filter { $0.width > 12 && $0.height > 12 && $0.height < 250 && $0.width < 2000 }
             .prefix(6).map { String(describing: $0) }.joined(separator: ",")
-        let sample = "retained=\(retained.visibleFrame) fresh=\(String(describing: fresh?.visibleFrame)) savedHeight=\(position?["workAreaHeight"] ?? -1) savedY=\(position?["y"] ?? -1) dock=\(dock)"
+        let sample = "external=\(freshProcessFrame()) retained=\(retained.visibleFrame) fresh=\(String(describing: fresh?.visibleFrame)) savedHeight=\(position?["workAreaHeight"] ?? -1) savedY=\(position?["y"] ?? -1) dock=\(dock)"
         if sample != previous { log("Work-area sample " + sample); previous = sample }
-        do { try await Task.sleep(nanoseconds: 50_000_000) } catch { break }
+        do { try await Task.sleep(nanoseconds: 150_000_000) } catch { break }
     }
 }
 
@@ -288,6 +302,14 @@ func validatePositionRecovery(_ bundle: URL) async throws {
         }
         try await terminate(app, executable: executable)
     }
+}
+
+if CommandLine.arguments.dropFirst().first == "--fresh-frame" {
+    if let screen = NSScreen.screens.first {
+        print(screen.visibleFrame)
+        exit(0)
+    }
+    exit(1)
 }
 
 let bundle = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true).resolvingSymlinksInPath()
