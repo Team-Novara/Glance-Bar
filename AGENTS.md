@@ -60,11 +60,11 @@ For Linux and macOS package changes, exercise the downloaded artifact on the tar
 
 ## Resuming CXWorkflow development
 
-Use the official CLI from `jay77721/CXWorkflow`. The example assumes a sibling checkout named `CXWorkflow`. Set `CXWF_CLI` to the script path if the checkout lives elsewhere. Run these commands from the primary Glance Bar checkout. Keep the same `GLANCE_ROOT` when working in a linked worktree. [Upstream CLI and role definitions](https://github.com/jay77721/CXWorkflow)
+Use the official CLI from `jay77721/CXWorkflow`. The example assumes a sibling checkout named `CXWorkflow`. Set `CXWF_CLI` to an absolute script path if the checkout lives elsewhere. Run these commands from the primary Glance Bar checkout. Keep the same `GLANCE_ROOT` when working in a linked worktree. [Upstream CLI and role definitions](https://github.com/jay77721/CXWorkflow)
 
 ```sh
 GLANCE_ROOT="$(git rev-parse --show-toplevel)"
-CXWF_CLI="${CXWF_CLI:-../CXWorkflow/scripts/cxwf.py}"
+CXWF_CLI="${CXWF_CLI:-$GLANCE_ROOT/../CXWorkflow/scripts/cxwf.py}"
 test -d "$GLANCE_ROOT/.cxworkflow" || python3 "$CXWF_CLI" --root "$GLANCE_ROOT" init
 python3 "$CXWF_CLI" --root "$GLANCE_ROOT" status
 python3 "$CXWF_CLI" --root "$GLANCE_ROOT" check --json
