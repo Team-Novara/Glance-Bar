@@ -88,4 +88,6 @@ Historical material lives in `docs/archive/` and does not describe the current i
 
 ## License
 
-See [LICENSE](LICENSE).
+MIT + NO CLAUDE License (MITNC-1.0) © 2026 Team Novara — see [LICENSE](LICENSE).
+
+This is a source-available license. Previously granted Apache-2.0 rights and third-party license terms remain unaffected.
